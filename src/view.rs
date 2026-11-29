@@ -706,7 +706,67 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
     out
 }
 
+/// The glass-buttons top row: a large clock on the left; round Inputs and Settings buttons
+/// on the right. Inputs open stock's input menu, so the input pills are not drawn.
+fn glass_top_row(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDateTime) {
+    let clock = state.preferences.language.clock(
+        now,
+        state.preferences.hour_24,
+        state.preferences.show_seconds,
+    );
+    // Large on Home only; it gives way to a small clock as the drawer rises and on other pages.
+    let small = if state.page == Page::Home {
+        state.drawer_progress()
+    } else {
+        1.
+    };
+    if small < 1. {
+        out.text(
+            clock.clone(),
+            Rect::new(84., TOP_ROW_CLOCK_Y, 1000., TOP_ROW_CLOCK_SIZE),
+            text(TOP_ROW_CLOCK_SIZE, 350, -0.02).leading(1.),
+            c(0xffffff, 1. - small),
+            false,
+        );
+    }
+    if small > 0. {
+        out.text(
+            clock,
+            Rect::new(84., 62., 600., 36.),
+            text(30., 550, -0.02).leading(1.2),
+            c(0xffffff, small),
+            false,
+        );
+    }
+    for (index, (target, icon)) in [
+        (Target::InputsMenu, "input-hdmi"),
+        (Target::SettingsMenu, "settings"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = 1836. - TOP_ROW_BUTTON - (1 - index) as f32 * (TOP_ROW_BUTTON + 18.);
+        let rect = Rect::new(x, 44., TOP_ROW_BUTTON, TOP_ROW_BUTTON);
+        let focused = state.focus == target;
+        out.pill(rect, focused, false);
+        out.icon(
+            assets,
+            icon,
+            Rect::new(rect.x + 21., rect.y + 21., 30., 30.),
+            if focused { c(0x242424, 1.) } else { WHITE },
+        );
+        out.control(target, rect, false);
+    }
+}
+
+const TOP_ROW_BUTTON: f32 = 72.;
+const TOP_ROW_CLOCK_SIZE: f32 = 112.;
+const TOP_ROW_CLOCK_Y: f32 = 36.;
+
 fn header(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDateTime) {
+    if state.preferences.top_row == crate::model::TopRow::GlassButtons {
+        return glass_top_row(out, state, assets, now);
+    }
     let language = state.preferences.language;
     let clock = language.clock(
         now,
@@ -868,8 +928,16 @@ fn corner_menu(out: &mut Scene, state: &State, assets: &Assets) {
         })
         .collect();
     let panel = Rect::new(
-        84.,
-        128.,
+        if state.preferences.top_row == crate::model::TopRow::GlassButtons {
+            1836. - 480.
+        } else {
+            84.
+        },
+        if state.preferences.top_row == crate::model::TopRow::GlassButtons {
+            132.
+        } else {
+            128.
+        },
         480.,
         (entries.len().max(1) as f32 * 76. + 24.).min(900.),
     );
@@ -2916,6 +2984,7 @@ fn settings_sidebar(out: &mut Scene, state: &State, assets: &Assets) {
                 Some(Subpage::TimeFormat) => {
                     Some(vec![language.t("clock"), language.t("timeFormat")])
                 }
+                Some(Subpage::TopRow) => Some(vec![language.t("clock"), language.t("topRow")]),
                 Some(Subpage::WeatherLocation | Subpage::Temperature | Subpage::WeatherStyle) => {
                     Some(vec![
                         language.t("weather"),
@@ -3162,6 +3231,16 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                 ("HH:MM", None, !state.preferences.show_seconds),
                 ("HH:MM:SS", None, state.preferences.show_seconds),
             ],
+            Subpage::TopRow => crate::model::TopRow::ALL
+                .into_iter()
+                .map(|row| {
+                    (
+                        language.t(row.label_key()),
+                        None,
+                        row == state.preferences.top_row,
+                    )
+                })
+                .collect(),
             Subpage::InputIcons(id) => {
                 let current = state.preferences.input_icon(id);
                 std::iter::once((language.t("inputIconAutomatic"), None, current.is_none()))
@@ -4116,6 +4195,11 @@ fn clock_settings(out: &mut Scene, state: &State, assets: &Assets) {
             } else {
                 "HH:MM"
             },
+        ),
+        (
+            Target::ClockTopRow,
+            "topRow",
+            language.t(state.preferences.top_row.label_key()),
         ),
     ]
     .into_iter()

@@ -177,14 +177,17 @@ pub enum DateFormat {
     DayMonthYear,
     MonthDayYear,
     YearMonthDay,
+    /// "Sunday, 29 November" in English; other languages keep their localized date.
+    WeekdayDayMonth,
 }
 
 impl DateFormat {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Localized,
         Self::DayMonthYear,
         Self::MonthDayYear,
         Self::YearMonthDay,
+        Self::WeekdayDayMonth,
     ];
 
     pub fn index(self) -> usize {
@@ -197,6 +200,7 @@ impl DateFormat {
             Self::DayMonthYear => "DD.MM.YYYY",
             Self::MonthDayYear => "MM/DD/YYYY",
             Self::YearMonthDay => "YYYY-MM-DD",
+            Self::WeekdayDayMonth => language.t("dateWeekdayDayMonth"),
         }
     }
 
@@ -207,7 +211,36 @@ impl DateFormat {
             Self::DayMonthYear => format!("{day:02}.{month:02}.{year:04}"),
             Self::MonthDayYear => format!("{month:02}/{day:02}/{year:04}"),
             Self::YearMonthDay => format!("{year:04}-{month:02}-{day:02}"),
+            Self::WeekdayDayMonth if language == Language::En => {
+                format!("{}, {day} {}", now.weekday(), now.month())
+            }
+            Self::WeekdayDayMonth => language.date(now),
         }
+    }
+}
+
+/// Home's top row: stock's input pills and clock pill, or a large clock on the left with
+/// round Inputs and Settings buttons on the right.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TopRow {
+    #[default]
+    Classic,
+    GlassButtons,
+}
+
+impl TopRow {
+    pub const ALL: [Self; 2] = [Self::Classic, Self::GlassButtons];
+
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Classic => "topRowClassic",
+            Self::GlassButtons => "topRowGlassButtons",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|row| *row == self).unwrap()
     }
 }
 
@@ -524,6 +557,7 @@ pub struct Preferences {
     pub reduced_motion: bool,
     pub ui_sounds: bool,
     pub show_seconds: bool,
+    pub top_row: TopRow,
     pub show_greeting: bool,
     pub greeting_name: String,
     pub show_date: bool,
@@ -585,6 +619,7 @@ impl Default for Preferences {
             reduced_motion: false,
             ui_sounds: false,
             show_seconds: false,
+            top_row: TopRow::default(),
             show_greeting: true,
             greeting_name: String::new(),
             show_date: true,

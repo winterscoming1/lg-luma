@@ -93,6 +93,7 @@ pub enum Target {
     DateFormat,
     ClockFormat,
     ClockTimeFormat,
+    ClockTopRow,
     Background(usize),
     UploadWallpaper,
     WallpaperCycle,
@@ -191,6 +192,7 @@ pub enum Subpage {
     Clock,
     ClockFormat,
     TimeFormat,
+    TopRow,
     Input(String),
     InputIcons(String),
     WeatherLocation,
@@ -1120,6 +1122,9 @@ impl State {
     }
 
     pub fn first_input_target(&self) -> Target {
+        if self.preferences.top_row == crate::model::TopRow::GlassButtons {
+            return Target::InputsMenu;
+        }
         self.inventory
             .inputs
             .iter()
@@ -1447,6 +1452,10 @@ impl State {
                 self.subpage = Some(Subpage::Clock);
                 Target::ClockTimeFormat
             }
+            Some(Subpage::TopRow) => {
+                self.subpage = Some(Subpage::Clock);
+                Target::ClockTopRow
+            }
             Some(Subpage::InputIcons(id)) => {
                 self.subpage = Some(Subpage::Input(id));
                 Target::InputIcon
@@ -1674,13 +1683,17 @@ impl State {
                 self.focus,
                 Target::Input(_) | Target::InputsMenu | Target::SettingsMenu
             ) {
-                let mut targets: Vec<_> = self
-                    .inventory
-                    .inputs
-                    .iter()
-                    .filter(|input| self.preferences.input_visible(input))
-                    .map(|input| Target::Input(input.id.clone()))
-                    .collect();
+                let mut targets: Vec<_> =
+                    if self.preferences.top_row == crate::model::TopRow::GlassButtons {
+                        vec![Target::InputsMenu]
+                    } else {
+                        self.inventory
+                            .inputs
+                            .iter()
+                            .filter(|input| self.preferences.input_visible(input))
+                            .map(|input| Target::Input(input.id.clone()))
+                            .collect()
+                    };
                 targets.push(Target::SettingsMenu);
                 let index = targets
                     .iter()
@@ -1809,7 +1822,11 @@ impl State {
                     Target::Choice(1),
                     Target::Choice(2),
                 ]),
-                Some(Subpage::Clock) => Some(&[Target::ClockFormat, Target::ClockTimeFormat]),
+                Some(Subpage::Clock) => Some(&[
+                    Target::ClockFormat,
+                    Target::ClockTimeFormat,
+                    Target::ClockTopRow,
+                ]),
                 _ => None,
             };
             if let Some(rows) = setting_rows
@@ -1833,6 +1850,7 @@ impl State {
                             self.focus,
                             Target::ClockFormat
                                 | Target::ClockTimeFormat
+                                | Target::ClockTopRow
                                 | Target::DateFormat
                                 | Target::GreetingName
                                 | Target::WeatherLocation
@@ -1854,6 +1872,7 @@ impl State {
                     Some(
                         Subpage::ClockFormat
                         | Subpage::TimeFormat
+                        | Subpage::TopRow
                         | Subpage::Temperature
                         | Subpage::TextRendering
                         | Subpage::AppSorting
@@ -2882,6 +2901,14 @@ impl State {
                     self.panel_started = Some(Instant::now());
                 }
             }
+            Target::ClockTopRow => {
+                self.subpage = Some(Subpage::TopRow);
+                self.focus = Target::Choice(self.preferences.top_row.index());
+                self.scroll = 0.;
+                if !self.preferences.reduced_motion {
+                    self.panel_started = Some(Instant::now());
+                }
+            }
             Target::ClockFormat | Target::ClockTimeFormat => {
                 let format = self.focus == Target::ClockFormat;
                 self.subpage = Some(if format {
@@ -3341,8 +3368,12 @@ impl State {
                     }
                     Some(Subpage::ClockFormat) => self.preferences.hour_24 = index == 1,
                     Some(Subpage::TimeFormat) => self.preferences.show_seconds = index == 1,
+                    Some(Subpage::TopRow) => {
+                        self.preferences.top_row = crate::model::TopRow::ALL[index.min(1)];
+                    }
                     Some(Subpage::DateFormat) => {
-                        self.preferences.date_format = crate::model::DateFormat::ALL[index.min(3)];
+                        self.preferences.date_format = crate::model::DateFormat::ALL
+                            [index.min(crate::model::DateFormat::ALL.len() - 1)];
                     }
                     Some(Subpage::InputIcons(id)) => {
                         let icon = if index == 0 {

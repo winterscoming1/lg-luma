@@ -43,6 +43,9 @@ mod settings_contrast_tests;
 #[path = "attributions-tests.rs"]
 mod attributions_tests;
 
+#[path = "top-row-tests.rs"]
+mod top_row_tests;
+
 fn ready() -> State {
     let mut state = State::new(Preferences::default());
     state.set_inventory(demo_inventory(), None);
@@ -3465,7 +3468,7 @@ fn greeting_date_settings_persist_and_restore_parent_focus() {
     state.direction(Direction::Right, &controls(&state));
     assert_eq!(state.subpage, Some(Subpage::DateFormat));
     assert_eq!(state.focus, Target::Choice(0));
-    for index in 1..4 {
+    for index in 1..DateFormat::ALL.len() {
         state.direction(Direction::Down, &controls(&state));
         assert_eq!(state.focus, Target::Choice(index));
     }
