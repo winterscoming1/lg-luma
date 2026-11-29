@@ -34,7 +34,7 @@ pub mod discovery {
     use serde::{Deserialize, Serialize};
     use std::{io::Read, sync::mpsc, thread, time::Duration};
 
-    const FEED: &str = "https://github.com/ecklf/lg-luma/releases/latest/download/repo.json";
+    const FEED: &str = "https://github.com/winterscoming1/lg-luma/releases/latest/download/repo.json";
     const LIMIT: usize = 256 * 1024;
 
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -47,8 +47,8 @@ pub mod discovery {
         Failed,
     }
 
-    pub fn public_checks_enabled(scripted: bool, simulated: bool) -> bool {
-        !scripted && !simulated
+    pub fn public_checks_enabled(_scripted: bool, _simulated: bool) -> bool {
+        false // Lumen Lite: self-updater off; updates are hand-installed builds only
     }
 
     pub struct Service {
@@ -187,8 +187,8 @@ pub mod discovery {
     mod tests {
         use super::*;
         #[test]
-        fn interactive_checks_are_live_but_scripts_and_simulations_stay_offline() {
-            assert!(public_checks_enabled(false, false));
+        fn release_checks_are_always_off_in_this_fork() {
+            assert!(!public_checks_enabled(false, false));
             assert!(!public_checks_enabled(true, false));
             assert!(!public_checks_enabled(false, true));
             assert!(!public_checks_enabled(true, true));
@@ -303,10 +303,10 @@ use std::{
     time::Instant,
 };
 
-pub const FEED: &str = "https://github.com/ecklf/lg-luma/releases/latest/download/repo.json";
+pub const FEED: &str = "https://github.com/winterscoming1/lg-luma/releases/latest/download/repo.json";
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// Only IPKs from this project's own release assets are installed.
-const RELEASES: &str = "https://github.com/ecklf/lg-luma/releases/download/";
+const RELEASES: &str = "https://github.com/winterscoming1/lg-luma/releases/download/";
 /// A fresh directory per attempt; never truncate a predictable path in shared /tmp.
 fn download_directory() -> Result<(String, PathBuf), String> {
     use ring::rand::SecureRandom;
@@ -618,7 +618,7 @@ mod tests {
     }
 
     const URL: &str =
-        "https://github.com/ecklf/lg-luma/releases/download/v9.0.0/com.winterscoming1.lumenlite_9.0.0_arm.ipk";
+        "https://github.com/winterscoming1/lg-luma/releases/download/v9.0.0/com.winterscoming1.lumenlite_9.0.0_arm.ipk";
 
     #[test]
     fn attempt_paths_are_private_unique_and_results_are_terminal_only_when_finished() {
@@ -701,7 +701,7 @@ mod tests {
             ),
             feed(
                 "9.0.0",
-                "https://github.com/ecklf/lg-luma/releases/download/../x_arm.ipk",
+                "https://github.com/winterscoming1/lg-luma/releases/download/../x_arm.ipk",
                 &sha,
                 1000,
             ),
