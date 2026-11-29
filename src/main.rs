@@ -2184,6 +2184,8 @@ fn run() -> Result<(), String> {
                     }
                     damage
                 });
+                renderer.glass_clear =
+                    state.preferences.glass_style == crate::model::GlassStyle::Clear;
                 renderer.render(&scene.draw, width, height, damage);
                 redrawn_total += renderer.stats().redrawn_fraction;
                 if verify_damage {

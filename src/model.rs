@@ -244,6 +244,25 @@ impl TopRow {
     }
 }
 
+/// Lumen: how glass and the wallpaper shading look. Stock's smoked glass over the heavy
+/// gradient is the default; clear glass has a brighter rim over a lightly shaded photo.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GlassStyle {
+    #[default]
+    Smoked,
+    Clear,
+}
+
+impl GlassStyle {
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Smoked => "glassSmoked",
+            Self::Clear => "glassClear",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AppDrawerStyle {
@@ -590,6 +609,7 @@ pub struct Preferences {
     #[serde(deserialize_with = "crate::wallpaper_cycle::deserialize")]
     pub wallpaper_cycle: bool,
     pub wallpaper_gradient: bool,
+    pub glass_style: GlassStyle,
     /// Unix seconds of the last automatic or chosen wallpaper change, for the timed modes.
     pub wallpaper_changed: u64,
 }
@@ -643,6 +663,7 @@ impl Default for Preferences {
             text_rendering: crate::text_rendering::TextRendering::default(),
             wallpaper_cycle: false,
             wallpaper_gradient: true,
+            glass_style: GlassStyle::default(),
             wallpaper_changed: 0,
         }
     }

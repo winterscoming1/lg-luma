@@ -26,6 +26,8 @@ pub const SETTINGS_BOTTOM_PADDING: f32 = 64.;
 pub const SETTINGS_LIST_BOTTOM_PADDING: f32 = 48.;
 /// App drawer row: the grid turns opaque before the motion ends (smooth_drawer_fade).
 pub const SMOOTH_DRAWER_FADE_SETTING: usize = 19;
+/// Lumen: Settings, General, Glass (smoked or clear). Far from stock's indices.
+pub const GLASS_STYLE_SETTING: usize = 40;
 pub const APPS_COLUMNS: usize = 6;
 pub const DRAWER_PADDING: f32 = 24.;
 pub const DRAWER_NAME_TOP: f32 = 12.;
@@ -3221,6 +3223,12 @@ impl State {
                     }
                     2 => self.preferences.reduced_motion = !self.preferences.reduced_motion,
                     11 => self.preferences.ui_sounds = !self.preferences.ui_sounds,
+                    GLASS_STYLE_SETTING => {
+                        self.preferences.glass_style = match self.preferences.glass_style {
+                            crate::model::GlassStyle::Smoked => crate::model::GlassStyle::Clear,
+                            crate::model::GlassStyle::Clear => crate::model::GlassStyle::Smoked,
+                        }
+                    }
                     12 => {
                         self.subpage = Some(Subpage::RecentApps);
                         self.focus = Target::Choice(

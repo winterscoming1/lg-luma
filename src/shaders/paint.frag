@@ -47,6 +47,15 @@ vec3 glass_sample(vec2 uv, float scattering) {
 #endif
     return mix(sharp, soft, scattering);
 }
+// Lumen: 1 draws clear glass, 0 (the default) stock's smoked glass. Mixed in after stock's
+// own shading, so stock's formula stays as it is.
+uniform float u_glass_clear;
+vec3 glass_clear_tint(vec3 backdrop) {
+    float luminance = dot(backdrop, vec3(0.2126, 0.7152, 0.0722));
+    // A light frost, with just enough adaptive absorption to keep white labels legible.
+    vec3 frosted = mix(backdrop, vec3(1.0), 0.04);
+    return mix(frosted, vec3(0.075), 0.08 + 0.36 * luminance);
+}
 #ifdef GLASS_ONLY
 uniform vec2 u_drawable;
 #endif
@@ -93,6 +102,7 @@ void main() {
             float luminance = dot(backdrop, vec3(0.2126, 0.7152, 0.0722));
             float focused = step(0.5, v_color.r);
             color = mix(backdrop, vec3(0.075), 0.14 + 0.44 * luminance);
+            color = mix(color, glass_clear_tint(backdrop), u_glass_clear);
             color = mix(color, v_color.rgb, focused * 0.88);
         } else if (u_glass_enabled) {
             // Exact rounded-box gradient, including axis-aligned flat edges.
@@ -110,11 +120,14 @@ void main() {
             float focused = step(0.5, v_color.r);
             // Neutral adaptive absorption keeps white labels legible on bright imagery.
             color = mix(backdrop, vec3(0.075), 0.14 + 0.44 * luminance);
+            color = mix(color, glass_clear_tint(backdrop), u_glass_clear);
             color = mix(color, v_color.rgb, focused * 0.88);
             float light = dot(normal, normalize(vec2(-0.55, -1.0)));
             float specular = pow(abs(light), 5.0);
             float hairline = 1.0 - smoothstep(0.0, 1.25, depth);
             color += vec3(hairline * (0.07 + specular * 0.24) + slope * specular * 0.045);
+            // Lumen: a brighter rim on clear glass.
+            color += u_glass_clear * vec3(hairline * (0.16 + specular * 0.30) + slope * specular * 0.06);
         }
         gl_FragColor = vec4(color, alpha * v_color.a * edge_coverage());
         return;

@@ -65,8 +65,10 @@ impl Assets {
     }
 
     fn background(&self, state: &State, id: &str) -> String {
+        // Lumen: clear glass draws the photo unshaded, under clear_glass_shading's light scrim.
+        let shaded = state.preferences.wallpaper_gradient && !clear_glass(state);
         if let Some(item) = state.wallpapers.iter().find(|item| item.id == id) {
-            return if state.preferences.wallpaper_gradient {
+            return if shaded {
                 item.image()
             } else {
                 item.unshaded_image()
@@ -77,11 +79,7 @@ impl Assets {
         } else {
             crate::model::DEFAULT_BACKGROUND
         };
-        let suffix = if state.preferences.wallpaper_gradient {
-            ""
-        } else {
-            "-plain"
-        };
+        let suffix = if shaded { "" } else { "-plain" };
         self.path(format!("wallpapers/{id}{suffix}.jpg"))
     }
 
@@ -541,6 +539,7 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
             false,
         );
     }
+    clear_glass_shading(&mut out, state);
     let content_start = out.draw.len();
     if recents_replaces_page(state) {
         out.shape(
@@ -705,6 +704,26 @@ pub fn scene(state: &State, assets: &Assets, now: OffsetDateTime) -> Scene {
     }
     out
 }
+
+/// Lumen: whether the clear glass look is on (Settings, Glass).
+fn clear_glass(state: &State) -> bool {
+    state.preferences.glass_style == crate::model::GlassStyle::Clear
+}
+
+/// Lumen: clear glass's light wallpaper shading, in place of the gradient baked into the
+/// photo. A full-screen gradient straight after the wallpaper, so the renderer folds it in.
+fn clear_glass_shading(out: &mut Scene, state: &State) {
+    if clear_glass(state) && state.preferences.wallpaper_gradient {
+        out.draw.push(Draw::RoundedGradient(
+            Rect::new(0., 0., 1920., 1080.),
+            0.,
+            CLEAR_GLASS_SHADE_TOP,
+            CLEAR_GLASS_SHADE_BOTTOM,
+        ));
+    }
+}
+const CLEAR_GLASS_SHADE_TOP: Color = [0.051, 0.063, 0.075, 0.26];
+const CLEAR_GLASS_SHADE_BOTTOM: Color = [0.051, 0.063, 0.075, 0.42];
 
 /// The glass-buttons top row: a large clock on the left; round Inputs and Settings buttons
 /// on the right. Inputs open stock's input menu, so the input pills are not drawn.
@@ -3674,6 +3693,13 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                     } else {
                         language.t("stateOff")
                     }),
+                    false,
+                ),
+                (
+                    crate::state::GLASS_STYLE_SETTING,
+                    "glassStyle",
+                    "sparkles",
+                    Some(language.t(state.preferences.glass_style.label_key())),
                     false,
                 ),
             ]

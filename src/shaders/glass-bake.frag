@@ -13,8 +13,19 @@ vec3 glass_sample(vec2 uv, float scattering) {
     return mix(sharp, soft, scattering);
 }
 
+// Lumen: 1 draws clear glass, 0 (the default) stock's smoked glass. Mixed in after stock's
+// own shading, so stock's formula stays as it is.
+uniform float u_glass_clear;
+vec3 glass_clear_tint(vec3 backdrop) {
+    float luminance = dot(backdrop, vec3(0.2126, 0.7152, 0.0722));
+    // A light frost, with just enough adaptive absorption to keep white labels legible.
+    vec3 frosted = mix(backdrop, vec3(1.0), 0.04);
+    return mix(frosted, vec3(0.075), 0.08 + 0.36 * luminance);
+}
+
 void main() {
     vec3 backdrop = glass_sample(vec2(v_logical_x, v_logical_y) / vec2(1920.0, 1080.0), 0.88);
     float luminance = dot(backdrop, vec3(0.2126, 0.7152, 0.0722));
-    gl_FragColor = vec4(mix(backdrop, vec3(0.075), 0.14 + 0.44 * luminance), 1.0);
+    vec3 color = mix(backdrop, vec3(0.075), 0.14 + 0.44 * luminance);
+    gl_FragColor = vec4(mix(color, glass_clear_tint(backdrop), u_glass_clear), 1.0);
 }

@@ -422,7 +422,7 @@ fn snap_rect(rect: Rect, scale: f32) -> Rect {
 }
 
 struct GlassInterior {
-    key: (GLuint, u32, u32, [i32; 4]),
+    key: (GLuint, u32, u32, [i32; 4], bool),
     texture: GLuint,
     framebuffer: GLuint,
 }
@@ -507,6 +507,10 @@ pub struct Renderer {
     applied_fade: Option<[f32; 4]>,
     paint_size: Option<Size>,
     glass_uniforms: Option<(bool, f32)>,
+    /// Lumen: draw clear glass instead of stock's smoked glass (Settings, Glass).
+    pub glass_clear: bool,
+    /// The clear-glass setting the paint programs were last given.
+    glass_clear_uniform: Option<bool>,
     paint_programs: Option<PaintPrograms>,
     program: GLuint,
     vector_program: GLuint,
@@ -731,6 +735,8 @@ impl Renderer {
             applied_fade: None,
             paint_size: None,
             glass_uniforms: None,
+            glass_clear: false,
+            glass_clear_uniform: None,
             paint_programs,
             vector_program,
             text_program,
@@ -1119,7 +1125,7 @@ impl Renderer {
         // The same viewport build() derives for this frame (stats still hold the last one).
         let viewport = Viewport::new(Size::new(width, height));
         let view = [viewport.x, viewport.y, viewport.width, viewport.height];
-        let key = (backdrop, width, height, view);
+        let key = (backdrop, width, height, view, self.glass_clear);
         if let Some(baked) = &self.glass_interior
             && baked.key == key
         {
@@ -1189,6 +1195,10 @@ impl Renderer {
                 gl::Uniform1i(
                     uniform_location(self.glass_bake_program, c"u_glass_a".as_ptr()),
                     1,
+                );
+                gl::Uniform1f(
+                    uniform_location(self.glass_bake_program, c"u_glass_clear".as_ptr()),
+                    f32::from(u8::from(self.glass_clear)),
                 );
                 gl::ActiveTexture(gl::TEXTURE1);
                 gl::BindTexture(gl::TEXTURE_2D, backdrop);
@@ -2412,6 +2422,18 @@ impl Renderer {
                 );
                 gl::Uniform1f(uniform_location(self.program, c"u_glass_mix".as_ptr()), mix);
                 self.glass_uniforms = Some((glass_enabled, mix));
+            }
+            // Lumen: clear or smoked glass, for both programs that shade glass rims.
+            if self.glass_clear_uniform != Some(self.glass_clear) {
+                let rim = self.paint_programs.as_ref().map(|p| p.glass_rim);
+                for program in std::iter::once(self.program).chain(rim) {
+                    gl::UseProgram(program);
+                    gl::Uniform1f(
+                        uniform_location(program, c"u_glass_clear".as_ptr()),
+                        f32::from(u8::from(self.glass_clear)),
+                    );
+                }
+                self.glass_clear_uniform = Some(self.glass_clear);
             }
             gl::ActiveTexture(gl::TEXTURE1);
             gl::BindTexture(gl::TEXTURE_2D, glass_a);
