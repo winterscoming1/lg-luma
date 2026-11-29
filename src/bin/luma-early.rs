@@ -4,7 +4,7 @@
 //! LG's Home executable long after the TV showed Live TV and LG's Home. ls-hubd, however, reads
 //! the LS2 definitions in /var/luna-service2 at core-boot-done (snapshot-resume-jobs:
 //! `ls-control scan-volatile-dirs`, ~17 s) and starts dynamic services as root. `home.sh enable`
-//! registers this program there as `com.webos.service.lumahome`; the compositor key filter
+//! registers this program there as `com.webos.service.lumenlitehome`; the compositor key filter
 //! (`home-filter.js`) calls its one method while the TV boots and opens Home once it succeeded.
 //!
 //! `/prepare` runs `home.sh early` (mount, marker, stop LG's Home; nothing is launched) and
@@ -26,9 +26,9 @@ mod service {
         ptr,
     };
 
-    const NAME: &CStr = c"com.webos.service.lumahome";
+    const NAME: &CStr = c"com.webos.service.lumenlitehome";
     const CALLER: &[u8] = b"com.webos.starfish.keyfilters";
-    const SCRIPT: &str = "/var/lib/luma-home/home.sh";
+    const SCRIPT: &str = "/var/lib/lumenlite-home/home.sh";
     const IDLE_SECONDS: c_uint = 15;
 
     // Layout from the NDK's public luna-service2/lunaservice.h.

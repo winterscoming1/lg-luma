@@ -1,10 +1,10 @@
 {
-  "id": "com.ecklf.luma",
+  "id": "com.winterscoming1.lumenlite",
   "version": "3.13.5",
   "vendor": "Luma",
   "type": "native",
   "main": "luma",
-  "title": "Luma",
+  "title": "Lumen Lite",
   "icon": "app-icon.png",
   "largeIcon": "app-icon-large.png",
   "appDescription": "A remote-first native webOS launcher.",

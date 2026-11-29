@@ -1,7 +1,7 @@
 /* Luma Home compositor key filter (webOS 5/6 executable method; `home.sh enable` registers it in
  * com.webos.surfacemanager.keyFilters). LG's compositor loads it with Qt.include within seconds of
  * a cold boot, long before the Homebrew hooks (~50 s). While the TV boots it asks luma-early
- * (com.webos.service.lumahome, src/bin/luma-early.rs) to mount Luma over LG's Home executable
+ * (com.webos.service.lumenlitehome, src/bin/luma-early.rs) to mount Luma over LG's Home executable
  * and then opens Home, at about 20 s. While an app is in front it points Back/Exit at Home
  * instead of Live TV. Keys pass through unchanged. ES5 for LG's QML engine.
  */
@@ -51,7 +51,7 @@ function lumaHomePrepare() {
   // ls-hubd routes the call only after its volatile scan at core-boot-done, and an unroutable
   // call gets no reply: ask again on a timer.
   genericTimer.set(1500, lumaHomePrepare);
-  lunaCall.send('com.webos.service.lumahome', '/prepare', '{}', function (payload) {
+  lunaCall.send('com.webos.service.lumenlitehome', '/prepare', '{}', function (payload) {
     try {
       var r = lumaHomeParse(payload);
       if (lumaHomeEarly || !r || typeof r.exitCode !== 'number') return;

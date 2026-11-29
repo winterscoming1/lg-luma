@@ -11,7 +11,7 @@ const metadata = ['appinfo.json', 'Cargo.toml', 'Cargo.lock', 'readme.md'];
 
 test('installed native launcher supports Home Chooser without an API install dependency', async () => {
   const app = JSON.parse(await fs.readFile(path.join(root, 'appinfo.json'), 'utf8'));
-  assert.equal(app.id, 'com.ecklf.luma');
+  assert.equal(app.id, 'com.winterscoming1.lumenlite');
   assert.equal(app.type, 'native');
   assert.ok(app.appCategory.includes('home'));
   assert.notEqual(app.defaultWindowType, 'overlay', 'Luma is a full-screen navigation root');
@@ -65,7 +65,7 @@ test('version sync changes only release versions and is idempotent', async (t) =
   );
   assert.equal(
     after[3],
-    before[3].replaceAll(`com.ecklf.luma_${previous}_arm.ipk`, 'com.ecklf.luma_3.1.0_arm.ipk'),
+    before[3].replaceAll(`com.winterscoming1.lumenlite_${previous}_arm.ipk`, 'com.winterscoming1.lumenlite_3.1.0_arm.ipk'),
   );
   assert.deepEqual((await syncVersions(directory, { check: true })).changed, []);
   assert.deepEqual((await syncVersions(directory)).changed, []);
@@ -184,8 +184,8 @@ test('release feed and standalone manifest share the same verified package metad
   assert.equal(await fs.readFile(githubOutput, 'utf8'), `tag=v${app.version}\n`);
 
   const workflow = await fs.readFile(path.join(root, '.github/workflows/ci.yml'), 'utf8');
-  assert.match(workflow, /dist\/com\.ecklf\.luma\.manifest\.json/);
-  assert.match(workflow, /files=\([^\n]*release\/com\.ecklf\.luma\.manifest\.json/);
+  assert.match(workflow, /dist\/com\.winterscoming1\.lumenlite\.manifest\.json/);
+  assert.match(workflow, /files=\([^\n]*release\/com\.winterscoming1\.lumenlite\.manifest\.json/);
 });
 
 function gateFixture({ pull = {}, previous = '2.0.3', current = '2.0.4', event = {} } = {}) {

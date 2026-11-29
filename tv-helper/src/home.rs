@@ -6,22 +6,22 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 
-const STATE: &str = "/var/lib/luma-home";
-const CONFIG: &str = "/var/lib/luma-home/state.json";
-const STAGE: &str = "/var/lib/luma-home/app";
-const HOOK: &str = "/var/lib/webosbrew/init.d/64-luma-home";
-const MARKER: &str = "/var/run/luma-home";
+const STATE: &str = "/var/lib/lumenlite-home";
+const CONFIG: &str = "/var/lib/lumenlite-home/state.json";
+const STAGE: &str = "/var/lib/lumenlite-home/app";
+const HOOK: &str = "/var/lib/webosbrew/init.d/64-lumenlite-home";
+const MARKER: &str = "/var/run/lumenlite-home";
 pub const HOME: &str = "com.webos.app.home";
 pub const FULL_HOME: &str = "com.webos.app.fullhome";
 // Early cold-boot start for the executable method (src/bin/luma-early.rs, home-filter.js). ls-hubd
 // reads these volatile LS2 directories at core-boot-done and starts dynamic services as root, so
 // the compositor key filter can have Luma mounted ~30 s before the Homebrew hook runs.
-pub const EARLY: &str = "com.webos.service.lumahome";
+pub const EARLY: &str = "com.webos.service.lumenlitehome";
 // A copy beside home.sh: ls-hubd treats programs under /media/developer as developer-mode
 // services and does not deliver the system key filter's calls to them.
-const EARLY_EXE: &str = "/var/lib/luma-home/luma-early";
+const EARLY_EXE: &str = "/var/lib/lumenlite-home/luma-early";
 const LS2: &str = "/var/luna-service2";
-pub const FILTER: &str = "/var/lib/luma-home/home-filter.js";
+pub const FILTER: &str = "/var/lib/lumenlite-home/home-filter.js";
 const KEY_FILTERS: &str = "com.webos.surfacemanager.keyFilters";
 const FILTER_HANDLER: &str = "lumaHomeKey";
 const FILTER_TARGET: &str = "var lumaHomeTarget = 'com.webos.app.home';";
@@ -29,9 +29,9 @@ const FILTER_OVERRIDE: &str = "var lumaHomeInputOverride = false;";
 // The startup-home policy is separately opt-in: ordinary Home takeover leaves TV inputs unchanged.
 // home.sh pins PINNED over INPUT_FILE, also early in a cold boot without the helper.
 const INPUT_FILE: &str = "/var/lib/eim/lastinput";
-const INPUT_SAVED: &str = "/var/lib/luma-home/input-policy.json";
-const INPUT_FLAG: &str = "/var/lib/luma-home/startup-home";
-const PINNED: &str = "/var/lib/luma-home/lastinput";
+const INPUT_SAVED: &str = "/var/lib/lumenlite-home/input-policy.json";
+const INPUT_FLAG: &str = "/var/lib/lumenlite-home/startup-home";
+const PINNED: &str = "/var/lib/lumenlite-home/lastinput";
 
 /// The LS2 definitions of luma-early: dynamic service, role bound to its executable, the one
 /// method in API group "all" (the only group LG grants com.webos.starfish.keyfilters), callable
@@ -818,9 +818,9 @@ impl<'a, S: System> Home<'a, S> {
         }
         self.owned_mount()?;
         if self.exists(HOOK) && !hook_owned(self.system) {
-            return Err("64-luma-home is already in use".into());
+            return Err("64-lumenlite-home is already in use".into());
         }
-        if self.exists("/var/lib/webosbrew/init.d/65-luma") {
+        if self.exists("/var/lib/webosbrew/init.d/65-lumenlite") {
             return Err(
                 "Disable the standalone cold-boot hook with autostart.sh disable first".into(),
             );
@@ -866,7 +866,7 @@ impl<'a, S: System> Home<'a, S> {
             system::write_json(self.system, format!("{STAGE}/appinfo.json"), &manifest)?;
             system::write(
                 self.system,
-                format!("{STAGE}/.luma-home"),
+                format!("{STAGE}/.lumenlite-home"),
                 format!("{APP}\n").as_bytes(),
                 0o644,
             )?;
@@ -904,7 +904,7 @@ fn unescape(s: &str) -> String {
 pub fn exe_owned(root: &str) -> bool {
     root.strip_suffix("//deleted")
         .unwrap_or(root)
-        .ends_with("/com.ecklf.luma/luma")
+        .ends_with("/com.winterscoming1.lumenlite/luma")
 }
 pub fn home_process(
     args: &[String],
@@ -953,7 +953,7 @@ pub fn method<'a>(release: &str, stock: &Value, id: &str) -> Result<&'a str> {
 }
 pub fn hook_owned(system: &impl System) -> bool {
     fs::read_link(system.path(Path::new(HOOK)))
-        .is_ok_and(|p| p == system.path(Path::new("/var/lib/luma-home/home.sh")))
+        .is_ok_and(|p| p == system.path(Path::new("/var/lib/lumenlite-home/home.sh")))
 }
 pub fn load(system: &impl System) -> Result<Option<Config>> {
     if !system::exists(system, CONFIG) {
