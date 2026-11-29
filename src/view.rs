@@ -1256,6 +1256,7 @@ fn brand_mark(out: &mut Scene, assets: &Assets, app: &App, rect: Rect, language:
             );
         }
         brand => {
+            let input_mark = format!("input-{}", app.mark);
             let (icon, label) = match brand {
                 "live-tv" => ("tv", language.t("liveTV")),
                 "homebrew" => ("coffee", language.t("homebrew")),
@@ -1263,6 +1264,7 @@ fn brand_mark(out: &mut Scene, assets: &Assets, app: &App, rect: Rect, language:
                 "moonlight" => ("moonlight", "Moonlight"),
                 "gaming" => ("gaming", app.title.as_str()),
                 "custom" => (app.mark, app.title.as_str()),
+                "input" => (input_mark.as_str(), app.title.as_str()),
                 _ => ("generic", app.title.as_str()),
             };
             let font = if brand == "generic" {
@@ -4299,7 +4301,7 @@ fn shorten(text: &str) -> String {
 }
 
 /// A custom name such as "PS5" can choose the icon; otherwise the TV's label.
-fn input_icon(input: &Input, custom: Option<&str>) -> &'static str {
+pub(crate) fn input_icon(input: &Input, custom: Option<&str>) -> &'static str {
     if input.is_usb_storage() {
         return "usb";
     }

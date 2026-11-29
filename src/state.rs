@@ -1,7 +1,7 @@
 use crate::i18n::Language;
 use crate::model::{
     App, BACKGROUNDS, CUSTOM_TILE_PREFIX, CustomTile, HOME_GRID_CELLS, HOME_GRID_COLUMNS,
-    HomeWidget, INPUT_NAME_LIMIT, InputMode, Inventory, Preferences, WidgetPosition,
+    HomeWidget, INPUT_BRAND, INPUT_NAME_LIMIT, InputMode, Inventory, Preferences, WidgetPosition,
     clean_input_name,
 };
 use crate::text_rendering::TextRendering;
@@ -938,12 +938,12 @@ impl State {
 
     pub fn set_inventory(&mut self, next: Inventory, warning: Option<String>) {
         self.inventory.apps = next.apps;
-        self.sync_custom_tiles();
         if let Some(warning) = warning {
             self.notify(warning);
         } else {
             self.inventory.inputs = next.inputs;
         }
+        self.sync_custom_tiles();
         self.loading = false;
         self.error = None;
         self.inventory_failures = 0;
@@ -956,8 +956,22 @@ impl State {
         if self.inventory.inputs == inputs {
             return;
         }
+        let shown = |state: &Self| -> Vec<String> {
+            state
+                .inventory
+                .inputs
+                .iter()
+                .filter(|input| state.preferences.input_visible(input))
+                .map(|input| input.id.clone())
+                .collect()
+        };
+        let before = shown(self);
         self.inventory.inputs = inputs;
         self.dirty = true;
+        // Signal-only polls leave the input apps alone; a device appearing or going does not.
+        if shown(self) != before {
+            self.sync_custom_tiles();
+        }
         self.reconcile_focus();
         let missing = |id: &str| !self.inventory.inputs.iter().any(|input| input.id == id);
         if self.page == Page::Settings
@@ -1002,11 +1016,42 @@ impl State {
     /// Custom webhook tiles are never read from the TV. They are merged into
     /// the inventory on every refresh and edit, so favoriting, hiding and
     /// search treat them like any other app.
+    ///
+    /// Lumen Lite: each HDMI input shown on Home is merged the same way, so a
+    /// device such as a Fire Stick can be a favourite. Its ID is the input's
+    /// own launchable app ID, so opening it switches to that input.
     pub fn sync_custom_tiles(&mut self) {
         self.inventory
             .apps
-            .retain(|app| !app.id.starts_with(CUSTOM_TILE_PREFIX));
+            .retain(|app| !app.id.starts_with(CUSTOM_TILE_PREFIX) && app.brand != INPUT_BRAND);
         self.inventory.apps.extend(self.preferences.custom_apps());
+        // Only beside apps read from the TV, so a failed read never shows inputs alone.
+        if !self
+            .inventory
+            .apps
+            .iter()
+            .any(|app| !app.id.starts_with(CUSTOM_TILE_PREFIX))
+        {
+            self.dirty = true;
+            return;
+        }
+        let inputs: Vec<App> = self
+            .inventory
+            .inputs
+            .iter()
+            .filter(|input| !input.is_usb_storage() && self.preferences.input_visible(input))
+            .map(|input| App {
+                id: input.id.clone(),
+                title: self.preferences.input_title(input).into(),
+                brand: INPUT_BRAND.into(),
+                category: "Utilities".into(),
+                icon: None,
+                mark: self.preferences.input_icon(&input.id).unwrap_or_else(|| {
+                    crate::view::input_icon(input, self.preferences.input_name(input))
+                }),
+            })
+            .collect();
+        self.inventory.apps.extend(inputs);
         self.dirty = true;
     }
 
@@ -2480,6 +2525,7 @@ impl State {
             return vec![];
         };
         if self.preferences.set_input_name(&id, &name) {
+            self.sync_custom_tiles();
             vec![Effect::Save]
         } else {
             vec![]
@@ -3053,6 +3099,7 @@ impl State {
                 if let Some(Subpage::Input(id)) = &self.subpage
                     && self.preferences.input_names.remove(id).is_some()
                 {
+                    self.sync_custom_tiles();
                     self.focus = Target::InputRename;
                     return vec![Effect::Save];
                 }
@@ -3306,6 +3353,7 @@ impl State {
                             return vec![];
                         };
                         let changed = self.preferences.set_input_icon(&id, icon);
+                        self.sync_custom_tiles();
                         self.close_subpage();
                         return if changed { vec![Effect::Save] } else { vec![] };
                     }
@@ -3314,6 +3362,7 @@ impl State {
                             id,
                             [InputMode::On, InputMode::Off, InputMode::Auto][index.min(2)],
                         );
+                        self.sync_custom_tiles();
                     }
                     Some(Subpage::Temperature) => {
                         self.preferences
