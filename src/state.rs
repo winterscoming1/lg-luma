@@ -1821,6 +1821,7 @@ impl State {
                     Target::Choice(0),
                     Target::Choice(1),
                     Target::Choice(2),
+                    Target::Choice(3),
                 ]),
                 Some(Subpage::Clock) => Some(&[
                     Target::ClockFormat,
@@ -3344,8 +3345,8 @@ impl State {
                     Some(Subpage::WeatherStyle) => {
                         self.preferences.set_weather_widget_style(
                             self.active_weather,
-                            crate::model::WeatherStyle::ALL
-                                [index.min(crate::model::WeatherStyle::ALL.len() - 1)],
+                            crate::model::WeatherStyle::CHOICES
+                                [index.min(crate::model::WeatherStyle::CHOICES.len() - 1)],
                         );
                     }
                     Some(Subpage::WeatherIcons) => {

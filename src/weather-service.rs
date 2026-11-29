@@ -1,7 +1,9 @@
 //! Dedicated latest-job HTTP workers and an ordered cache writer. No request,
 //! DNS/TLS work or cache write blocks the SDL thread.
 use crate::i18n::Language;
-use crate::weather::{Cache, Command, Location, Reading, parse_locations, parse_reading};
+use crate::weather::{
+    Cache, Command, Day, Location, Reading, parse_days, parse_locations, parse_reading,
+};
 use serde_json::Value;
 use std::{
     fs,
@@ -110,19 +112,23 @@ impl Client {
             ],
         )?)
     }
-    pub fn forecast(&self, location: &Location) -> Result<Reading, String> {
+    /// The current reading and, from the same request, a seven-day daily forecast.
+    pub fn forecast(&self, location: &Location) -> Result<(Reading, Vec<Day>), String> {
         let latitude = location.latitude.to_string();
         let longitude = location.longitude.to_string();
-        parse_reading(&self.request(
+        let value = self.request(
             &self.forecast,
             &[
                 ("latitude", &latitude),
                 ("longitude", &longitude),
                 ("current", "temperature_2m,is_day,weather_code"),
+                ("daily", "weather_code,temperature_2m_max"),
+                ("forecast_days", "7"),
                 ("temperature_unit", "celsius"),
                 ("timezone", "auto"),
             ],
-        )?)
+        )?;
+        Ok((parse_reading(&value)?, parse_days(&value)))
     }
 }
 
@@ -135,6 +141,8 @@ pub enum Response {
         id: u64,
         key: String,
         result: Result<Reading, String>,
+        /// The daily forecast from the same request; empty when it failed.
+        days: Vec<Day>,
     },
 }
 #[derive(Default)]
@@ -207,11 +215,18 @@ impl Service {
                             id,
                             result: client.search(&query, language),
                         },
-                        Command::Forecast { id, location } => Response::Forecast {
-                            id,
-                            key: location.key(),
-                            result: client.forecast(&location),
-                        },
+                        Command::Forecast { id, location } => {
+                            let (result, days) = match client.forecast(&location) {
+                                Ok((reading, days)) => (Ok(reading), days),
+                                Err(error) => (Err(error), Vec::new()),
+                            };
+                            Response::Forecast {
+                                id,
+                                key: location.key(),
+                                result,
+                                days,
+                            }
+                        }
                         _ => continue,
                     };
                     if worker.generation.load(Ordering::SeqCst) == id
@@ -344,6 +359,7 @@ mod tests {
                 code: 2,
                 is_day: true,
             },
+            days: Vec::new(),
         };
         {
             let service = Service::new(

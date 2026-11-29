@@ -177,6 +177,61 @@ pub struct Cache {
     pub key: String,
     pub updated_at: i64,
     pub reading: Reading,
+    /// The daily forecast from the same request, today first; empty in older caches.
+    #[serde(default)]
+    pub days: Vec<Day>,
+}
+
+/// One day of the daily forecast, at the location's own date.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub struct Day {
+    /// Julian day number of the location's date, so stale days can be skipped.
+    pub day: i32,
+    pub code: u8,
+    /// The day's high, in Celsius like every cached temperature.
+    pub high: f64,
+}
+
+impl Day {
+    /// The day as a reading, for its daytime condition and icon.
+    pub fn reading(self) -> Reading {
+        Reading {
+            temperature: self.high,
+            code: self.code,
+            is_day: true,
+        }
+    }
+}
+
+/// Reads Open-Meteo's `daily` block. Any unreadable day is dropped, never the reading.
+pub fn parse_days(value: &Value) -> Vec<Day> {
+    let daily = &value["daily"];
+    let (Some(dates), Some(codes), Some(highs)) = (
+        daily["time"].as_array(),
+        daily["weather_code"].as_array(),
+        daily["temperature_2m_max"].as_array(),
+    ) else {
+        return Vec::new();
+    };
+    dates
+        .iter()
+        .zip(codes)
+        .zip(highs)
+        .take(16)
+        .filter_map(|((date, code), high)| {
+            let mut parts = date.as_str()?.splitn(3, '-');
+            let year = parts.next()?.parse().ok()?;
+            let month = time::Month::try_from(parts.next()?.parse::<u8>().ok()?).ok()?;
+            let day = time::Date::from_calendar_date(year, month, parts.next()?.parse().ok()?)
+                .ok()?
+                .to_julian_day();
+            let code =
+                code.as_f64()
+                    .filter(|n| n.fract() == 0. && (0.0..=99.0).contains(n))? as u8;
+            let high = high.as_f64().filter(|t| (-100.0..=70.0).contains(t))?;
+            Some(Day { day, code, high })
+        })
+        .collect()
 }
 impl Cache {
     pub fn age(&self, now: i64) -> Option<i64> {
@@ -322,6 +377,13 @@ impl Weather {
             .filter(|cache| cache.key == location.key())
             .map(|cache| cache.reading)
     }
+    /// The cached daily forecast for `location`, today first.
+    pub fn days(&self, location: &Location) -> &[Day] {
+        self.cache
+            .as_ref()
+            .filter(|cache| cache.key == location.key())
+            .map_or(&[], |cache| &cache.days)
+    }
     pub fn sync(
         &mut self,
         preferences: &Preferences,
@@ -370,7 +432,10 @@ impl Weather {
             }
             self.loading = false;
         } else if let Some(cache) = self.cache.as_ref().filter(|c| {
-            Some(&c.key) == key.as_ref() && c.age(now).is_some_and(|age| age < REFRESH_SECONDS)
+            Some(&c.key) == key.as_ref()
+                && c.age(now).is_some_and(|age| age < REFRESH_SECONDS)
+                // A cache from before the forecast style has no days: fetch them now.
+                && (config.style != crate::model::WeatherStyle::Forecast || !c.days.is_empty())
         }) {
             self.loading = false;
             self.failed = false;
@@ -401,11 +466,24 @@ impl Weather {
             );
         (command, changed)
     }
+    // The app keeps each reading's days (accept_forecast_with_days); tests use this form.
+    #[cfg(test)]
     pub fn accept_forecast(
         &mut self,
         id: u64,
         key: &str,
         result: Result<Reading, String>,
+        now: i64,
+    ) -> (bool, Option<Command>) {
+        self.accept_forecast_with_days(id, key, result, Vec::new(), now)
+    }
+    /// As `accept_forecast`, keeping the daily forecast that came with the reading.
+    pub fn accept_forecast_with_days(
+        &mut self,
+        id: u64,
+        key: &str,
+        result: Result<Reading, String>,
+        days: Vec<Day>,
         now: i64,
     ) -> (bool, Option<Command>) {
         if self
@@ -423,6 +501,7 @@ impl Weather {
                     key: key.into(),
                     updated_at: now,
                     reading,
+                    days,
                 };
                 self.cache = Some(cache.clone());
                 self.failed = false;

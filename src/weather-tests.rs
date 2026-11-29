@@ -28,6 +28,7 @@ fn cache(updated_at: i64) -> Cache {
         key: place().key(),
         updated_at,
         reading: reading(),
+        days: Vec::new(),
     }
 }
 

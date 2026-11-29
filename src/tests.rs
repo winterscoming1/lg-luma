@@ -46,6 +46,9 @@ mod attributions_tests;
 #[path = "top-row-tests.rs"]
 mod top_row_tests;
 
+#[path = "forecast-tests.rs"]
+mod forecast_tests;
+
 fn ready() -> State {
     let mut state = State::new(Preferences::default());
     state.set_inventory(demo_inventory(), None);
@@ -2024,6 +2027,7 @@ fn weather_units_save_without_replacing_celsius_cache_and_removal_keeps_city() {
             code: 2,
             is_day: true,
         },
+        days: Vec::new(),
     });
     state.focus = Target::WeatherTemperature;
     state.activate();

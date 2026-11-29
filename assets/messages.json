@@ -5956,5 +5956,41 @@
     "cs": "Den v týdnu, den a měsíc",
     "ca": "Dia de la setmana, dia i mes",
     "hu": "Hét napja, nap és hónap"
+  },
+  "weatherStyleForecast": {
+    "en": "7-day forecast",
+    "de": "7-Tage-Vorhersage",
+    "es": "Previsión de 7 días",
+    "zh": "7 天预报",
+    "zh-tw": "7 天預報",
+    "pt": "Previsão de 7 dias",
+    "it": "Previsioni a 7 giorni",
+    "ru": "Прогноз на 7 дней",
+    "pl": "Prognoza na 7 dni",
+    "fr": "Prévisions sur 7 jours",
+    "vi": "Dự báo 7 ngày",
+    "nl": "7-daagse verwachting",
+    "sv": "7-dagarsprognos",
+    "cs": "Předpověď na 7 dní",
+    "ca": "Previsió de 7 dies",
+    "hu": "7 napos előrejelzés"
+  },
+  "weekdaysShort": {
+    "en": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+    "de": "Mo,Di,Mi,Do,Fr,Sa,So",
+    "es": "lun,mar,mié,jue,vie,sáb,dom",
+    "zh": "周一,周二,周三,周四,周五,周六,周日",
+    "zh-tw": "週一,週二,週三,週四,週五,週六,週日",
+    "pt": "seg,ter,qua,qui,sex,sáb,dom",
+    "it": "lun,mar,mer,gio,ven,sab,dom",
+    "ru": "Пн,Вт,Ср,Чт,Пт,Сб,Вс",
+    "pl": "pon,wt,śr,czw,pt,sob,ndz",
+    "fr": "lun,mar,mer,jeu,ven,sam,dim",
+    "vi": "T2,T3,T4,T5,T6,T7,CN",
+    "nl": "ma,di,wo,do,vr,za,zo",
+    "sv": "mån,tis,ons,tor,fre,lör,sön",
+    "cs": "po,út,st,čt,pá,so,ne",
+    "ca": "dl,dt,dc,dj,dv,ds,dg",
+    "hu": "H,K,Sze,Cs,P,Szo,V"
   }
 }

@@ -1446,6 +1446,28 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
         }
         if widget.kind() == HomeWidget::Weather {
             let config = state.preferences.weather_settings(widget);
+            if config.style == crate::model::WeatherStyle::Forecast && !config.small {
+                if let Some(capsule) = forecast_capsule(state, widget, now) {
+                    let width = forecast_width(assets, &capsule, config.visible_icon_style());
+                    // Hug the nearer screen edge, so top right sits under the corner buttons.
+                    let x = if cell.x + cell.w / 2. > 960. {
+                        cell.x + cell.w - width
+                    } else {
+                        cell.x
+                    };
+                    paint_forecast(
+                        out,
+                        assets,
+                        config.visible_icon_style(),
+                        &capsule,
+                        x,
+                        cell.y,
+                    );
+                } else {
+                    small_weather(out, state, assets, cell, widget);
+                }
+                continue;
+            }
             if config.small
                 || (config.style == crate::model::WeatherStyle::OneLine
                     && config
@@ -1740,6 +1762,168 @@ fn favorites_dock(out: &mut Scene, state: &State, assets: &Assets) {
     }
     batch_cards(&mut out.draw, &cards);
     out.draw.push(Draw::Clip(Some(state.content_viewport())));
+}
+
+/// The Forecast weather style: today's temperature, then the next days' icon and high.
+struct ForecastCapsule {
+    temperature: String,
+    icon: &'static str,
+    days: Vec<(String, &'static str, String)>,
+}
+
+const FORECAST_HEIGHT: f32 = 72.;
+const FORECAST_PADDING: f32 = 26.;
+const FORECAST_COLUMN: f32 = 46.;
+const FORECAST_GAP: f32 = 10.;
+
+/// Whole degrees without the unit letter; the capsule is too small for "°C" on every day.
+fn degrees(celsius: f64, unit: weather::Unit) -> String {
+    weather::format_temperature(celsius, unit)
+        .trim_end_matches(['C', 'F'])
+        .to_owned()
+}
+
+fn weekday_short(language: Language, day: i32) -> String {
+    let index = time::Date::from_julian_day(day)
+        .map_or(0, |date| date.weekday().number_days_from_monday() as usize);
+    language
+        .t("weekdaysShort")
+        .split(',')
+        .nth(index)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// None until there is a reading; the setup, loading and error states stay stock's.
+fn forecast_capsule(
+    state: &State,
+    widget: HomeWidget,
+    now: OffsetDateTime,
+) -> Option<ForecastCapsule> {
+    let config = state.preferences.weather_settings(widget);
+    let place = config.location.as_ref()?;
+    let weather = state.widget_weather(widget);
+    let reading = weather.reading(place)?;
+    let today = now.date().to_julian_day();
+    let language = state.preferences.language;
+    Some(ForecastCapsule {
+        temperature: degrees(reading.temperature, config.unit),
+        icon: weather::condition(reading).icon,
+        days: weather
+            .days(place)
+            .iter()
+            .filter(|day| day.day > today)
+            .take(6)
+            .map(|day| {
+                (
+                    weekday_short(language, day.day),
+                    weather::condition(day.reading()).icon,
+                    degrees(day.high, config.unit),
+                )
+            })
+            .collect(),
+    })
+}
+
+fn forecast_current_width(
+    assets: &Assets,
+    capsule: &ForecastCapsule,
+    icons: WeatherIconStyle,
+) -> f32 {
+    let icon = if icons == WeatherIconStyle::None {
+        0.
+    } else {
+        38.
+    };
+    icon + assets
+        .width(&capsule.temperature, text(24., 600, -0.02))
+        .ceil()
+        + 2.
+}
+
+fn forecast_width(assets: &Assets, capsule: &ForecastCapsule, icons: WeatherIconStyle) -> f32 {
+    let days = capsule.days.len() as f32;
+    let divider = if capsule.days.is_empty() { 0. } else { 33. };
+    FORECAST_PADDING * 2.
+        + forecast_current_width(assets, capsule, icons)
+        + divider
+        + days * FORECAST_COLUMN
+        + (days - 1.).max(0.) * FORECAST_GAP
+}
+
+fn paint_forecast(
+    out: &mut Scene,
+    assets: &Assets,
+    icons: WeatherIconStyle,
+    capsule: &ForecastCapsule,
+    x: f32,
+    y: f32,
+) {
+    let rect = Rect::new(
+        x,
+        y,
+        forecast_width(assets, capsule, icons),
+        FORECAST_HEIGHT,
+    );
+    out.shadow(rect, FORECAST_HEIGHT / 2., 24., 8., 0.18);
+    out.glass(rect, FORECAST_HEIGHT / 2.);
+    let mut left = x + FORECAST_PADDING;
+    if icons != WeatherIconStyle::None {
+        paint_weather_icon(
+            out,
+            assets,
+            icons,
+            capsule.icon,
+            Rect::new(left, y + 21., 30., 30.),
+        );
+        left += 38.;
+    }
+    let style = text(24., 600, -0.02);
+    out.text(
+        capsule.temperature.clone(),
+        Rect::new(left, y + (FORECAST_HEIGHT - 28.8) / 2., 120., 28.8),
+        style,
+        WHITE,
+        false,
+    );
+    if capsule.days.is_empty() {
+        return;
+    }
+    left = x + FORECAST_PADDING + forecast_current_width(assets, capsule, icons) + 16.;
+    out.shape(Rect::new(left, y + 19., 1., 34.), 0., c(0xffffff, 0.45));
+    left += 17.;
+    let (label_y, high_y) = if icons == WeatherIconStyle::None {
+        (y + 14., y + 38.)
+    } else {
+        (y + 8., y + 48.)
+    };
+    for (label, icon, high) in &capsule.days {
+        let (label, label_style) = assets.fit_line(label, text(14., 500, 0.), FORECAST_COLUMN, 11.);
+        out.text(
+            label,
+            Rect::new(left, label_y, FORECAST_COLUMN, 18.),
+            label_style,
+            c(0xf5f5f5, 0.85),
+            true,
+        );
+        if icons != WeatherIconStyle::None {
+            paint_weather_icon(
+                out,
+                assets,
+                icons,
+                icon,
+                Rect::new(left + (FORECAST_COLUMN - 20.) / 2., y + 27., 20., 20.),
+            );
+        }
+        out.text(
+            high.clone(),
+            Rect::new(left, high_y, FORECAST_COLUMN, 18.),
+            text(15., 600, 0.),
+            WHITE,
+            true,
+        );
+        left += FORECAST_COLUMN + FORECAST_GAP;
+    }
 }
 
 fn small_weather(out: &mut Scene, state: &State, assets: &Assets, cell: Rect, widget: HomeWidget) {
@@ -2692,7 +2876,7 @@ fn weather_style_settings(out: &mut Scene, state: &State, assets: &Assets) {
             },
         );
     }
-    for (index, style) in crate::model::WeatherStyle::ALL.into_iter().enumerate() {
+    for (index, style) in crate::model::WeatherStyle::CHOICES.into_iter().enumerate() {
         let rect = Rect::new(
             640.,
             432.8 + index as f32 * 216. - state.scroll,
@@ -2718,6 +2902,54 @@ fn weather_style_settings(out: &mut Scene, state: &State, assets: &Assets) {
         // Match the outer 48px corners with a 20px inset: 48 - 20 = 28.
         let preview = Rect::new(1040., rect.y + 20., 700., rect.h - 40.);
         out.shape(preview, 28., c(0x192129, 1.));
+        if style == crate::model::WeatherStyle::Forecast {
+            // An offline sample, like the other previews: a wet start to the week, then sun.
+            let capsule = ForecastCapsule {
+                temperature: degrees(14.2, config.unit),
+                icon: "partly-cloudy",
+                days: [
+                    (0, 61, 9.),
+                    (1, 61, 10.),
+                    (2, 3, 8.),
+                    (3, 0, 7.),
+                    (4, 0, 6.),
+                    (5, 3, 8.),
+                ]
+                .into_iter()
+                .map(|(weekday, code, high)| {
+                    let reading = weather::Reading {
+                        temperature: high,
+                        code,
+                        is_day: true,
+                    };
+                    (
+                        language
+                            .t("weekdaysShort")
+                            .split(',')
+                            .nth(weekday)
+                            .unwrap_or_default()
+                            .to_owned(),
+                        weather::condition(reading).icon,
+                        degrees(high, config.unit),
+                    )
+                })
+                .collect(),
+            };
+            let icons = config.visible_icon_style();
+            let width = forecast_width(assets, &capsule, icons);
+            paint_forecast(
+                out,
+                assets,
+                icons,
+                &capsule,
+                preview.x + (preview.w - width) / 2.,
+                preview.y + (preview.h - FORECAST_HEIGHT) / 2.,
+            );
+            if style == config.style {
+                weather_preview_checkmark(out, assets, rect);
+            }
+            continue;
+        }
         let summary = weather_summary_layout_for(state, assets, style, true, state.active_weather);
         let scale = 0.5_f32.min((preview.w - 64.) / summary.width);
         paint_weather_summary(

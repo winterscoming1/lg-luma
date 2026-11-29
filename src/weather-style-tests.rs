@@ -26,6 +26,7 @@ fn configured() -> State {
             code: 2,
             is_day: true,
         },
+        days: Vec::new(),
     });
     state.preferences.weather_location = Some(location);
     state
@@ -85,7 +86,8 @@ fn appearance_controls_live_inside_widget_style_and_update_previews_immediately(
     state.activate();
     assert_eq!(state.subpage, Some(Subpage::WeatherStyle));
     assert_eq!(state.focus, Target::WeatherIcons);
-    assert_eq!(weather_icons(&state).len(), 3);
+    // Stock's three previews, then the forecast preview's seven icons.
+    assert_eq!(weather_icons(&state).len(), 3 + 7);
     assert!(scene(&state).draw.iter().any(|draw| matches!(draw, Draw::TintedImage(path, ..) if path.ends_with("weather-kickstand-partly-cloudy.lvec"))));
     state.direction(Direction::Down, &controls(&state));
     assert_eq!(state.focus, Target::Choice(0));
@@ -411,7 +413,8 @@ fn selected_icon_and_location_settings_drive_every_layout_preview_and_home_size(
             if icons == WeatherIconStyle::None {
                 assert!(weather_icons(&state).is_empty());
             } else {
-                assert_eq!(count, 3);
+                // Stock's three previews, then the forecast preview's current condition.
+                assert_eq!(count, 3 + 1);
             }
             assert_eq!(
                 rendered.draw.iter().any(|draw| matches!(draw,
@@ -827,6 +830,7 @@ fn home_styles_share_content_and_keep_the_dock_fixed() {
                 assert!(rendered.draw.iter().any(|draw| matches!(draw,
                     Draw::Text(label, rect, ..) if label == "Vienna · Partly cloudy" && rect.y == icons[0].y && rect.x > icons[0].x)));
             }
+            WeatherStyle::Forecast => unreachable!("Forecast is not in ALL"),
         }
         assert_eq!(state.dock_y(), dock_y);
     }
@@ -1033,7 +1037,8 @@ fn style_picker_previews_every_design_offline_and_only_saves_on_selection() {
             Some(Target::Choice(index))
         );
     }
-    assert_eq!(weather_icons(&state).len(), 3);
+    // Stock's three previews, then the forecast preview's seven icons.
+    assert_eq!(weather_icons(&state).len(), 3 + 7);
     state.focus = Target::Choice(0);
     assert!(state.preferences.weather_location.is_none());
     assert!(!state.weather.fetching());

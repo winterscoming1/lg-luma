@@ -573,8 +573,15 @@ fn weather_tick(
             weather_service::Response::Search { id, result } => {
                 state.dirty |= state.weather.accept_search(id, result)
             }
-            weather_service::Response::Forecast { id, key, result } => {
-                let (changed, command) = state.weather.accept_forecast(id, &key, result, now);
+            weather_service::Response::Forecast {
+                id,
+                key,
+                result,
+                days,
+            } => {
+                let (changed, command) = state
+                    .weather
+                    .accept_forecast_with_days(id, &key, result, days, now);
                 state.dirty |= changed;
                 if let Some(command) = command {
                     service.send(command);
@@ -608,8 +615,15 @@ fn weather_tick(
             service.send(command);
         }
         while let Ok(response) = service.receiver.try_recv() {
-            if let weather_service::Response::Forecast { id, key, result } = response {
-                let (changed, command) = weather.accept_forecast(id, &key, result, now);
+            if let weather_service::Response::Forecast {
+                id,
+                key,
+                result,
+                days,
+            } = response
+            {
+                let (changed, command) =
+                    weather.accept_forecast_with_days(id, &key, result, days, now);
                 state.dirty |= changed;
                 if let Some(command) = command {
                     service.send(command);
