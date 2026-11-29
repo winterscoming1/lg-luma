@@ -48,7 +48,7 @@ pub mod discovery {
     }
 
     pub fn public_checks_enabled(_scripted: bool, _simulated: bool) -> bool {
-        false // Lumen Lite: self-updater off; updates are hand-installed builds only
+        false // Lumen: self-updater off; updates are hand-installed builds only
     }
 
     pub struct Service {
@@ -161,11 +161,11 @@ pub mod discovery {
         let mut matching = feed
             .packages
             .into_iter()
-            .filter(|package| package.id == "com.winterscoming1.lumenlite");
+            .filter(|package| package.id == "com.winterscoming1.lumen");
         let package = matching
             .next()
             .ok_or("Luma is missing from the release feed")?;
-        if matching.next().is_some() || package.manifest.id != "com.winterscoming1.lumenlite" {
+        if matching.next().is_some() || package.manifest.id != "com.winterscoming1.lumen" {
             return Err("Ambiguous Luma release metadata".into());
         }
         let latest = version(&package.manifest.version).ok_or("Invalid release version")?;
@@ -202,7 +202,7 @@ pub mod discovery {
             }
         }
         fn feed(value: &str) -> Vec<u8> {
-            serde_json::to_vec(&serde_json::json!({"packages":[{"id":"com.winterscoming1.lumenlite","manifest":{"id":"com.winterscoming1.lumenlite","version":value}}]})).unwrap()
+            serde_json::to_vec(&serde_json::json!({"packages":[{"id":"com.winterscoming1.lumen","manifest":{"id":"com.winterscoming1.lumen","version":value}}]})).unwrap()
         }
         #[test]
         fn compares_numeric_versions_and_never_offers_equal_or_older_releases() {
@@ -234,7 +234,7 @@ pub mod discovery {
                 assert!(newer_version(&feed(value), "2.13.0").is_err());
             }
             assert!(newer_version(br#"{"packages":[]}"#, "2.13.0").is_err());
-            assert!(newer_version(br#"{"packages":[{"id":"com.winterscoming1.lumenlite","manifest":{"id":"other","version":"9.0.0"}}]}"#, "2.13.0").is_err());
+            assert!(newer_version(br#"{"packages":[{"id":"com.winterscoming1.lumen","manifest":{"id":"other","version":"9.0.0"}}]}"#, "2.13.0").is_err());
             assert!(newer_version(b"not json", "2.13.0").is_err());
             let package: serde_json::Value = serde_json::from_slice(&feed("9.0.0")).unwrap();
             let entry = &package["packages"][0];
@@ -316,7 +316,7 @@ fn download_directory() -> Result<(String, PathBuf), String> {
         .fill(&mut random)
         .map_err(|_| "No secure randomness")?;
     let attempt: String = random.iter().map(|b| format!("{b:02x}")).collect();
-    let directory = std::env::temp_dir().join(format!("lumenlite-update-{attempt}"));
+    let directory = std::env::temp_dir().join(format!("lumen-update-{attempt}"));
     fs::DirBuilder::new()
         .mode(0o700)
         .create(&directory)
@@ -350,7 +350,7 @@ fn wait_for_install(attempt: &str) -> Result<(), String> {
         }
         if Instant::now() >= deadline {
             return Err(
-                "The update did not finish in time. Check /var/lib/lumenlite-update before retrying."
+                "The update did not finish in time. Check /var/lib/lumen-update before retrying."
                     .into(),
             );
         }
@@ -387,12 +387,12 @@ pub fn parse_feed(feed: &Value) -> Result<Release, String> {
         .as_array()
         .ok_or("The release feed has no packages")?
         .iter()
-        .filter(|package| package["id"] == "com.winterscoming1.lumenlite");
+        .filter(|package| package["id"] == "com.winterscoming1.lumen");
     let manifest = packages
         .next()
         .map(|package| &package["manifest"])
         .ok_or("The release feed has no Luma package")?;
-    if packages.next().is_some() || manifest["id"] != "com.winterscoming1.lumenlite" {
+    if packages.next().is_some() || manifest["id"] != "com.winterscoming1.lumen" {
         return Err("Ambiguous Luma release metadata".into());
     }
     let text = |key: &str| manifest[key].as_str().unwrap_or_default().to_owned();
@@ -527,7 +527,7 @@ impl Worker {
         let (requests, incoming) = mpsc::channel::<Request>();
         let (responses, receiver) = mpsc::channel();
         thread::Builder::new()
-            .name("lumenlite-update".into())
+            .name("lumen-update".into())
             .spawn(move || {
                 let agent = agent();
                 for request in incoming {
@@ -612,13 +612,13 @@ mod tests {
     use serde_json::json;
 
     fn feed(version: &str, url: &str, sha: &str, size: u64) -> Value {
-        json!({"packages": [{"id": "com.winterscoming1.lumenlite", "manifest": {
-            "id": "com.winterscoming1.lumenlite", "version": version, "ipkUrl": url, "ipkHash": {"sha256": sha}, "ipkSize": size
+        json!({"packages": [{"id": "com.winterscoming1.lumen", "manifest": {
+            "id": "com.winterscoming1.lumen", "version": version, "ipkUrl": url, "ipkHash": {"sha256": sha}, "ipkSize": size
         }}]})
     }
 
     const URL: &str =
-        "https://github.com/winterscoming1/lg-luma/releases/download/v9.0.0/com.winterscoming1.lumenlite_9.0.0_arm.ipk";
+        "https://github.com/winterscoming1/lg-luma/releases/download/v9.0.0/com.winterscoming1.lumen_9.0.0_arm.ipk";
 
     #[test]
     fn attempt_paths_are_private_unique_and_results_are_terminal_only_when_finished() {
@@ -695,7 +695,7 @@ mod tests {
         for bad in [
             feed(
                 "9.0.0",
-                "https://example.com/com.winterscoming1.lumenlite_9.0.0_arm.ipk",
+                "https://example.com/com.winterscoming1.lumen_9.0.0_arm.ipk",
                 &sha,
                 1000,
             ),

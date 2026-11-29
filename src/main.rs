@@ -672,7 +672,7 @@ fn log_home_output() {
         .create(true)
         .write(true)
         .truncate(true)
-        .open("/tmp/lumenlite-home.log")
+        .open("/tmp/lumen-home.log")
     {
         unsafe { libc::dup2(file.into_raw_fd(), 2) };
     }
@@ -1597,7 +1597,7 @@ fn run() -> Result<(), String> {
             if script_owns_input && external_input {
                 continue;
             }
-            // As Home, these go to /tmp/lumenlite-home.log and show whether a relaunch reached the
+            // As Home, these go to /tmp/lumen-home.log and show whether a relaunch reached the
             // compositor.
             if options.webos_home
                 && let Event::Window { win_event, .. } = &event

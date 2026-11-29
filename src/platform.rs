@@ -13,7 +13,7 @@ mod installation;
 #[path = "platform-usb.rs"]
 mod usb;
 
-pub const APP_ID: &str = "com.winterscoming1.lumenlite";
+pub const APP_ID: &str = "com.winterscoming1.lumen";
 pub const HOME_ID: &str = "com.webos.app.home";
 pub const FULL_HOME_ID: &str = "com.webos.app.fullhome";
 
@@ -69,7 +69,7 @@ pub fn runs_as_lg_home() -> bool {
     not(all(feature = "webos", target_os = "linux", target_arch = "arm")),
     allow(dead_code)
 )]
-pub const HOME_LIFECYCLE_OFF: &str = "/var/lib/lumenlite-home/no-lifecycle";
+pub const HOME_LIFECYCLE_OFF: &str = "/var/lib/lumen-home/no-lifecycle";
 
 #[cfg_attr(
     not(all(feature = "webos", target_os = "linux", target_arch = "arm")),
@@ -219,13 +219,13 @@ pub fn redirect_to_home() -> Result<bool, String> {
     // A normal tile launch then opens that same instance instead of starting
     // a second renderer writing the same preferences.
     let marked = |file| std::fs::read_to_string(file).is_ok_and(|marker| marker.trim() == APP_ID);
-    if marked("/usr/palm/applications/com.webos.app.home/.lumenlite-home")
-        || marked("/var/run/lumenlite-home")
+    if marked("/usr/palm/applications/com.webos.app.home/.lumen-home")
+        || marked("/var/run/lumen-home")
     {
         thread::spawn(|| {
             call(
                 "luna://com.webos.applicationManager/launch",
-                json!({"id": std::fs::read_to_string("/var/run/lumenlite-home-target").ok()
+                json!({"id": std::fs::read_to_string("/var/run/lumen-home-target").ok()
                     .filter(|id| is_home_id(id.trim())).map(|id| id.trim().to_owned()).unwrap_or_else(|| HOME_ID.into())}),
             )
         })
@@ -488,7 +488,7 @@ pub fn start_update(
 ) -> Result<(), String> {
     let directory = install_dir()?;
     let command = format!(
-        "systemd-run --unit=lumenlite-update-{} --collect /bin/sh -c {} self-update {} {} {} {} {}",
+        "systemd-run --unit=lumen-update-{} --collect /bin/sh -c {} self-update {} {} {} {} {}",
         attempt,
         update_argument(include_str!("../tv/self-update.sh")),
         update_argument(&ipk.to_string_lossy()),
@@ -532,7 +532,7 @@ pub fn update_result_for(
     let envelope = call(
         "luna://org.webosbrew.hbchannel.service/exec",
         json!({
-            "command": format!("cat /var/lib/lumenlite-update/{file} 2>/dev/null || true")
+            "command": format!("cat /var/lib/lumen-update/{file} 2>/dev/null || true")
         }),
     )?;
     let output = envelope

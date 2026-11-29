@@ -7,7 +7,7 @@ pub mod system;
 pub mod uninstall;
 
 pub type Result<T> = std::result::Result<T, String>;
-pub const APP: &str = "com.winterscoming1.lumenlite";
+pub const APP: &str = "com.winterscoming1.lumen";
 pub const ROOTS: [&str; 5] = [
     "/media/developer/apps/usr/palm/applications",
     "/media/cryptofs/apps/usr/palm/applications",

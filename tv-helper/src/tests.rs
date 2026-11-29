@@ -9,7 +9,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
-const DIR: &str = "/media/developer/apps/usr/palm/applications/com.winterscoming1.lumenlite";
+const DIR: &str = "/media/developer/apps/usr/palm/applications/com.winterscoming1.lumen";
 const EXE: &str = "/usr/bin/com.webos.app.home";
 const FILTER_SOURCE: &str = include_str!("../../tv/home-filter.js");
 struct Fixture {
@@ -69,7 +69,7 @@ impl Fixture {
             fail_ls_control: Cell::new(false),
         };
         for dir in [
-            "/var/lib/lumenlite-home/app",
+            "/var/lib/lumen-home/app",
             "/var/lib/webosbrew/init.d",
             "/var/run",
             "/proc/self",
@@ -343,13 +343,13 @@ fn home_methods_reject_unknown_firmware_or_lifecycle() {
 #[test]
 fn only_luma_mounts_are_owned_even_after_package_replacement() {
     for root in [
-        "/developer/apps/usr/palm/applications/com.winterscoming1.lumenlite/luma",
-        "/cryptofs/apps/usr/palm/applications/com.winterscoming1.lumenlite/luma//deleted",
+        "/developer/apps/usr/palm/applications/com.winterscoming1.lumen/luma",
+        "/cryptofs/apps/usr/palm/applications/com.winterscoming1.lumen/luma//deleted",
     ] {
         assert!(home::exe_owned(root));
     }
     assert!(!home::exe_owned("/var/lib/other/launcher"));
-    assert!(!home::exe_owned("/com.winterscoming1.lumenlite/luma/../other"));
+    assert!(!home::exe_owned("/com.winterscoming1.lumen/luma/../other"));
 }
 #[test]
 fn executable_apply_mounts_marks_and_launches_then_restore_unmounts() {
@@ -358,10 +358,10 @@ fn executable_apply_mounts_marks_and_launches_then_restore_unmounts() {
     let c = f.config("executable", home::HOME);
     h.apply(&c, true).unwrap();
     assert!(system::same_file(&f, EXE, format!("{DIR}/luma")));
-    assert_eq!(f.read("/var/run/lumenlite-home"), format!("{APP}\n").as_bytes());
+    assert_eq!(f.read("/var/run/lumen-home"), format!("{APP}\n").as_bytes());
     assert_eq!(f.front.borrow().as_str(), home::HOME);
     h.restore(&c).unwrap();
-    assert!(!system::exists(&f, "/var/run/lumenlite-home"));
+    assert!(!system::exists(&f, "/var/run/lumen-home"));
     assert_eq!(f.read(EXE), format!("stock-{}", home::HOME).as_bytes());
 }
 #[test]
@@ -372,7 +372,7 @@ fn fullhome_round_trip_and_persisted_target_keep_their_identity() {
     assert_eq!(c.home_id, home::FULL_HOME);
     assert!(c.enabled);
     assert_eq!(
-        f.read("/var/run/lumenlite-home-target"),
+        f.read("/var/run/lumen-home-target"),
         format!("{}\n", home::FULL_HOME).as_bytes()
     );
     let status = home::dispatch(&f, "status", None, None).unwrap();
@@ -383,7 +383,7 @@ fn fullhome_round_trip_and_persisted_target_keep_their_identity() {
         f.read("/usr/bin/com.webos.app.fullhome"),
         b"stock-com.webos.app.fullhome"
     );
-    assert!(!system::exists(&f, "/var/run/lumenlite-home-target"));
+    assert!(!system::exists(&f, "/var/run/lumen-home-target"));
 }
 #[test]
 fn installation_under_a_symlinked_temporary_parent_stays_inside_the_root() {
@@ -405,7 +405,7 @@ fn installation_under_a_symlinked_temporary_parent_stays_inside_the_root() {
 fn copied_recovery_binary_and_shell_survive_package_removal() {
     let f = Fixture::new();
     home::dispatch(&f, "enable", Some(DIR), None).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/luma-helper"), b"native-helper");
+    assert_eq!(f.read("/var/lib/lumen-home/luma-helper"), b"native-helper");
     fs::remove_dir_all(f.p(DIR)).unwrap();
     home::dispatch(&f, "disable", None, None).unwrap();
     assert_eq!(f.read(EXE), b"stock-com.webos.app.home");
@@ -458,7 +458,7 @@ fn failed_launch_retries_once_then_restores_stock_files() {
             .contains("did not come")
     );
     assert_eq!(f.read(EXE), b"stock-com.webos.app.home");
-    assert!(!system::exists(&f, "/var/run/lumenlite-home"));
+    assert!(!system::exists(&f, "/var/run/lumen-home"));
     assert_eq!(
         f.calls().iter().filter(|s| s.contains("/launch ")).count(),
         2
@@ -501,7 +501,7 @@ fn changing_an_enabled_target_or_using_a_foreign_hook_is_rejected() {
     system::link(
         &f,
         "/other/home.sh",
-        "/var/lib/webosbrew/init.d/64-lumenlite-home",
+        "/var/lib/webosbrew/init.d/64-lumen-home",
     )
     .unwrap();
     assert!(
@@ -514,7 +514,7 @@ fn changing_an_enabled_target_or_using_a_foreign_hook_is_rejected() {
 fn old_configuration_without_method_or_target_is_readable() {
     let f = Fixture::new();
     f.put_json(
-        "/var/lib/lumenlite-home/state.json",
+        "/var/lib/lumen-home/state.json",
         json!({"enabled":false,"appDir":DIR,"stock":stock(home::HOME),"futureFlag":42}),
     );
     let c = home::load(&f).unwrap().unwrap();
@@ -707,10 +707,10 @@ fn static_splash_ignores_wallpaper_and_legacy_splash_preferences() {
         &format!("/media/developer/{APP}/preferences.json"),
         json!({"background":"prism","splash_background":"forest"}),
     );
-    f.put("/var/lib/lumenlite-home/app/splash.png", b"old");
+    f.put("/var/lib/lumen-home/app/splash.png", b"old");
     files::stage_splash(&f, Path::new(DIR)).unwrap();
     assert_eq!(f.read(&format!("{DIR}/splash.png")), b"default");
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
     let before = fs::metadata(f.p(&format!("{DIR}/splash.png")))
         .unwrap()
         .modified()
@@ -727,11 +727,11 @@ fn static_splash_ignores_wallpaper_and_legacy_splash_preferences() {
 #[test]
 fn missing_or_invalid_static_splash_sources_preserve_staged_image() {
     let f = Fixture::new();
-    f.put("/var/lib/lumenlite-home/app/splash.png", b"old");
-    assert!(files::stage_splash(&f, Path::new("/tmp/com.winterscoming1.lumenlite")).is_err());
+    f.put("/var/lib/lumen-home/app/splash.png", b"old");
+    assert!(files::stage_splash(&f, Path::new("/tmp/com.winterscoming1.lumen")).is_err());
     fs::remove_file(f.p(&format!("{DIR}/splash.png"))).unwrap();
     assert!(files::stage_splash(&f, Path::new(DIR)).is_err());
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"old");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"old");
 }
 #[test]
 fn failed_atomic_write_cleans_its_private_temporary_file() {
@@ -754,7 +754,7 @@ fn stage_uses_static_splash_without_per_wallpaper_images() {
         json!({"background":"prism","splash_background":"forest"}),
     );
     files::stage_splash(&f, Path::new(DIR)).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
 }
 #[test]
 fn null_legacy_splash_selection_does_not_change_static_splash() {
@@ -764,7 +764,7 @@ fn null_legacy_splash_selection_does_not_change_static_splash() {
         json!({"background":"prism","splash_background":null}),
     );
     files::stage_splash(&f, Path::new(DIR)).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
 }
 #[test]
 fn malformed_missing_and_unavailable_preferences_use_package_splash() {
@@ -780,7 +780,7 @@ fn malformed_missing_and_unavailable_preferences_use_package_splash() {
             preferences,
         );
         files::stage_splash(&f, Path::new(DIR)).unwrap();
-        assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+        assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
     }
 }
 #[test]
@@ -793,7 +793,7 @@ fn symlink_storage_directories_are_not_used_as_root_preferences() {
         json!({"background":"forest"}),
     );
     files::stage_splash(&f, Path::new(DIR)).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
 }
 
 #[test]
@@ -931,7 +931,7 @@ fn a_stuck_home_process_is_reported_after_unmount_recovery() {
         .unwrap_err();
     assert!(error.contains("Restore also failed"));
     assert_eq!(f.read(EXE), b"stock-com.webos.app.home");
-    assert!(!system::exists(&f, "/var/run/lumenlite-home"));
+    assert!(!system::exists(&f, "/var/run/lumen-home"));
 }
 #[test]
 fn accepted_close_waits_boundedly_and_a_close_race_can_succeed() {
@@ -966,7 +966,7 @@ fn developer_and_production_staging_use_their_own_static_splash() {
         json!({"background":"prism"}),
     );
     files::stage_splash(&f, Path::new(DIR)).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/app/splash.png"), b"default");
+    assert_eq!(f.read("/var/lib/lumen-home/app/splash.png"), b"default");
     let production = format!("/media/cryptofs/apps/usr/palm/applications/{APP}");
     f.put_json(
         &format!("{production}/appinfo.json"),
@@ -975,7 +975,7 @@ fn developer_and_production_staging_use_their_own_static_splash() {
     f.put(&format!("{production}/splash.png"), b"production-logo");
     files::stage_splash(&f, Path::new(&production)).unwrap();
     assert_eq!(
-        f.read("/var/lib/lumenlite-home/app/splash.png"),
+        f.read("/var/lib/lumen-home/app/splash.png"),
         b"production-logo"
     );
 }
@@ -1007,7 +1007,7 @@ fn active_home_stages_refresh_static_splash_from_package_not_preferences() {
         b"updated-logo"
     );
 }
-const LS2_SERVICE: &str = "/var/luna-service2/services.d/com.webos.service.lumenlitehome.service";
+const LS2_SERVICE: &str = "/var/luna-service2/services.d/com.webos.service.lumenhome.service";
 fn ours(f: &Fixture) -> usize {
     f.filters
         .borrow()
@@ -1031,11 +1031,11 @@ fn the_early_helper_is_a_dynamic_ls2_service_only_the_key_filter_may_call() {
     );
     assert_eq!(
         files[&format!("{ls2}/services.d/{name}.service")],
-        format!("[D-BUS Service]\nName={name}\nExec=/var/lib/lumenlite-home/luma-early\nType=dynamic\n")
+        format!("[D-BUS Service]\nName={name}\nExec=/var/lib/lumen-home/luma-early\nType=dynamic\n")
     );
     let role: Value = serde_json::from_str(&files[&format!("{ls2}/roles.d/{name}.json")]).unwrap();
     // Not under /media/developer: ls-hubd would treat it as a developer-mode service.
-    assert_eq!(role["exeName"], "/var/lib/lumenlite-home/luma-early");
+    assert_eq!(role["exeName"], "/var/lib/lumen-home/luma-early");
     assert_eq!(role["allowedNames"], json!([name]));
     assert_eq!(
         role["permissions"],
@@ -1084,7 +1084,7 @@ fn the_key_filter_is_appended_once_to_lg_filter_chain_and_removed_again() {
 fn enable_installs_the_early_start_and_disable_removes_it_again() {
     let f = Fixture::new();
     home::dispatch(&f, "enable", Some(DIR), None).unwrap();
-    assert_eq!(f.read("/var/lib/lumenlite-home/luma-early"), b"native-early");
+    assert_eq!(f.read("/var/lib/lumen-home/luma-early"), b"native-early");
     assert!(system::exists(&f, LS2_SERVICE));
     assert_eq!(ours(&f), 1);
     assert!(
@@ -1092,7 +1092,7 @@ fn enable_installs_the_early_start_and_disable_removes_it_again() {
             .iter()
             .any(|c| c.contains("ls-control scan-volatile-dirs"))
     );
-    assert!(!system::exists(&f, "/var/lib/lumenlite-home/home.cjs"));
+    assert!(!system::exists(&f, "/var/lib/lumen-home/home.cjs"));
     let filter = String::from_utf8(f.read(home::FILTER)).unwrap();
     assert!(filter.contains("var lumaHomeTarget = 'com.webos.app.home';"));
     assert!(filter.contains("var lumaHomeInputOverride = false;"));
@@ -1101,7 +1101,7 @@ fn enable_installs_the_early_start_and_disable_removes_it_again() {
     assert_eq!(status["startupHome"], false);
     home::dispatch(&f, "disable", None, None).unwrap();
     assert!(!system::exists(&f, LS2_SERVICE));
-    assert!(!system::exists(&f, "/var/lib/lumenlite-home/luma-early"));
+    assert!(!system::exists(&f, "/var/lib/lumen-home/luma-early"));
     assert_eq!(ours(&f), 0);
     assert_eq!(f.filters.borrow().len(), 2);
 }
@@ -1123,9 +1123,9 @@ fn disable_restores_lg_home_and_removes_the_hook_and_helper_even_when_ls2_cleanu
     assert_eq!(f.read(EXE), b"stock-com.webos.app.home");
     assert!(!system::exists(
         &f,
-        "/var/lib/webosbrew/init.d/64-lumenlite-home"
+        "/var/lib/webosbrew/init.d/64-lumen-home"
     ));
-    assert!(!system::exists(&f, "/var/lib/lumenlite-home/luma-early"));
+    assert!(!system::exists(&f, "/var/lib/lumen-home/luma-early"));
     for file in home::early_files().keys() {
         assert!(!system::exists(&f, file));
     }
@@ -1140,7 +1140,7 @@ fn a_boot_apply_opens_home_over_an_empty_screen_as_lastinput_no_longer_opens_liv
     assert!(
         f.calls()
             .iter()
-            .any(|c| c == "/bin/sh /var/lib/lumenlite-home/home.sh pin")
+            .any(|c| c == "/bin/sh /var/lib/lumen-home/home.sh pin")
     );
 }
 #[test]
@@ -1150,7 +1150,7 @@ fn startup_home_pins_the_selected_target_and_off_restores_the_saved_input() {
         home::dispatch(&f, "enable", Some(DIR), Some(id)).unwrap();
         *f.last_input_app.borrow_mut() = "com.webos.app.hdmi2".into();
         home::dispatch(&f, "startup-home", Some("on"), None).unwrap();
-        let pinned = system::json(&f, "/var/lib/lumenlite-home/lastinput").unwrap();
+        let pinned = system::json(&f, "/var/lib/lumen-home/lastinput").unwrap();
         assert_eq!(pinned["physicalLastSourceAppId"], id);
         assert_eq!(pinned["appId"], "com.webos.app.livetv");
         let filter = String::from_utf8(f.read(home::FILTER)).unwrap();
@@ -1159,7 +1159,7 @@ fn startup_home_pins_the_selected_target_and_off_restores_the_saved_input() {
         assert!(
             f.calls()
                 .iter()
-                .any(|c| c == "/bin/sh /var/lib/lumenlite-home/home.sh pin")
+                .any(|c| c == "/bin/sh /var/lib/lumen-home/home.sh pin")
         );
         assert_eq!(
             home::dispatch(&f, "status", None, None).unwrap()["startupHome"],
@@ -1176,7 +1176,7 @@ fn startup_home_pins_the_selected_target_and_off_restores_the_saved_input() {
         assert_eq!(restored["physicalLastSourceAppId"], "com.webos.app.livetv");
         assert_eq!(*f.last_input_app.borrow(), "com.webos.app.hdmi2");
         for file in ["startup-home", "input-policy.json", "lastinput"] {
-            assert!(!system::exists(&f, format!("/var/lib/lumenlite-home/{file}")));
+            assert!(!system::exists(&f, format!("/var/lib/lumen-home/{file}")));
         }
         let filter = String::from_utf8(f.read(home::FILTER)).unwrap();
         assert!(filter.contains("var lumaHomeInputOverride = false;"));
@@ -1192,7 +1192,7 @@ fn startup_home_requires_executable_takeover_and_a_real_tv_input() {
     *f.last_input_app.borrow_mut() = "youtube.leanback.v4".into();
     let error = home::dispatch(&f, "startup-home", Some("on"), None).unwrap_err();
     assert!(error.contains("Select a TV input"));
-    assert!(!system::exists(&f, "/var/lib/lumenlite-home/startup-home"));
+    assert!(!system::exists(&f, "/var/lib/lumen-home/startup-home"));
 }
 #[test]
 fn restoration_parses_arbitrary_json_and_restores_only_while_owned() {
@@ -1206,10 +1206,10 @@ fn restoration_parses_arbitrary_json_and_restores_only_while_owned() {
                 serde_json::to_vec(&pinned).unwrap()
             };
             f.put("/var/lib/eim/lastinput", &text);
-            f.put("/var/lib/lumenlite-home/lastinput", &text);
-            f.put("/var/lib/lumenlite-home/startup-home", b"enabled\n");
+            f.put("/var/lib/lumen-home/lastinput", &text);
+            f.put("/var/lib/lumen-home/startup-home", b"enabled\n");
             f.put_json(
-                "/var/lib/lumenlite-home/input-policy.json",
+                "/var/lib/lumen-home/input-policy.json",
                 json!({"lastinput":{"physicalLastSourceAppId":input},"lastInputApp":input}),
             );
             *f.last_input_app.borrow_mut() = home::HOME.into();
@@ -1218,9 +1218,9 @@ fn restoration_parses_arbitrary_json_and_restores_only_while_owned() {
             let file = system::json(&f, "/var/lib/eim/lastinput").unwrap();
             assert_eq!(file["physicalLastSourceAppId"], input);
             assert_eq!(*f.last_input_app.borrow(), input);
-            assert!(!system::exists(&f, "/var/lib/lumenlite-home/input-policy.json"));
+            assert!(!system::exists(&f, "/var/lib/lumen-home/input-policy.json"));
             // An intentional change by the owner or another integration wins.
-            f.put("/var/lib/lumenlite-home/lastinput", &text);
+            f.put("/var/lib/lumen-home/lastinput", &text);
             f.put_json(
                 "/var/lib/eim/lastinput",
                 json!({"appId":input,"physicalLastSourceAppId":"com.webos.app.hdmi3"}),
@@ -1244,11 +1244,11 @@ fn input_restoration_failure_still_detaches_home_so_recovery_can_be_retried() {
         "/var/lib/eim/lastinput",
         json!({"appId":"youtube.leanback.v4","physicalLastSourceAppId":home::HOME}),
     );
-    f.put_json("/var/lib/lumenlite-home/lastinput", json!({}));
+    f.put_json("/var/lib/lumen-home/lastinput", json!({}));
     let error = home::dispatch(&f, "disable", None, None).unwrap_err();
     assert!(error.contains("previous TV input"));
     assert_eq!(f.read(EXE), b"stock-com.webos.app.home");
-    assert!(system::exists(&f, "/var/lib/lumenlite-home/lastinput"));
+    assert!(system::exists(&f, "/var/lib/lumen-home/lastinput"));
 }
 #[test]
 fn installed_filter_templates_are_strict() {

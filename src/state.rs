@@ -1017,7 +1017,7 @@ impl State {
     /// the inventory on every refresh and edit, so favoriting, hiding and
     /// search treat them like any other app.
     ///
-    /// Lumen Lite: each HDMI input shown on Home is merged the same way, so a
+    /// Lumen: each HDMI input shown on Home is merged the same way, so a
     /// device such as a Fire Stick can be a favourite. Its ID is the input's
     /// own launchable app ID, so opening it switches to that input.
     pub fn sync_custom_tiles(&mut self) {

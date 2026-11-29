@@ -164,7 +164,7 @@ pub const TILE_ICONS: [(&str, &str); 15] = [
 ];
 
 pub const CUSTOM_TILE_PREFIX: &str = "custom.";
-/// Lumen Lite: the brand of an HDMI input shown as an app. `App::mark` holds its input icon.
+/// Lumen: the brand of an HDMI input shown as an app. `App::mark` holds its input icon.
 pub const INPUT_BRAND: &str = "input";
 pub const TILE_LIMIT: usize = 64;
 pub const TILE_URL_LIMIT: usize = 512;

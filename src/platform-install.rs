@@ -164,8 +164,8 @@ mod tests {
         for manifest in [
             "not json",
             r#"{"id":"other","type":"native","main":"luma"}"#,
-            r#"{"id":"com.winterscoming1.lumenlite","type":"web","main":"luma"}"#,
-            r#"{"id":"com.winterscoming1.lumenlite","type":"native","main":"other"}"#,
+            r#"{"id":"com.winterscoming1.lumen","type":"web","main":"luma"}"#,
+            r#"{"id":"com.winterscoming1.lumen","type":"native","main":"other"}"#,
         ] {
             let fixture = Fixture::new();
             let directory = fixture.install("cryptofs");

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Optional native Home replacement. The webosbrew hook has no .sh suffix.
-STATE=/var/lib/lumenlite-home
+STATE=/var/lib/lumen-home
 # The cold-boot hook is a symlink to the copied $STATE/home.sh: find luma-helper beside its target.
 SCRIPT=$0
 if [ -L "$SCRIPT" ]; then
@@ -29,8 +29,8 @@ if [ "$COMMAND" = enable ] && grep -q 'release [569]\.' /etc/starfish-release 2>
     "  3. Bind-mount Luma's executable over the selected LG Home executable." \
     "     LG's Home manifest and role stay; Luma registers with SAM itself." \
     '  4. Stop the previous Home process and launch Luma as Home.' \
-    '  5. Install /var/lib/webosbrew/init.d/64-lumenlite-home to reapply the mount at cold boot.' \
-    '  6. Register the LS2 service com.webos.service.lumenlitehome (luma-early) and a compositor key' \
+    '  5. Install /var/lib/webosbrew/init.d/64-lumen-home to reapply the mount at cold boot.' \
+    '  6. Register the LS2 service com.webos.service.lumenhome (luma-early) and a compositor key' \
     '     filter, so a cold boot opens Luma at about 20 s instead of after the Homebrew hooks.' \
     '  Power-on and Back/Exit keep the TV input policy unless startup-home is explicitly enabled.' \
     '' \
@@ -46,7 +46,7 @@ elif [ "$COMMAND" = enable ]; then
     "  3. Bind-mount $STATE/app over /usr/palm/applications/com.webos.app.home." \
     '  4. Temporarily block and release Home so SAM rereads its manifest.' \
     '  5. Stop the previous Home process and launch Luma as Home.' \
-    '  6. Install /var/lib/webosbrew/init.d/64-lumenlite-home to reapply the mount at cold boot.' \
+    '  6. Install /var/lib/webosbrew/init.d/64-lumen-home to reapply the mount at cold boot.' \
     '' \
     "LG Home's original files remain underneath the mount." \
     'Home Auto Launch and Quick Start+ retain their current settings.' \
@@ -72,7 +72,7 @@ fi
 [ ! -L "$STATE" ] || exit 1
 if [ ! -d "$STATE" ]; then mkdir -m 755 "$STATE" || exit 1; fi
 [ "$(stat -c %u "$STATE")" = 0 ] || exit 1
-MARKER=/var/run/lumenlite-home
+MARKER=/var/run/lumen-home
 # bootd opens physicalLastSourceAppId from EIM's lastinput at every power-on: Live TV before Luma.
 # A read-only copy naming Home is bind-mounted over it (EIM's in-place rewrite then fails
 # harmlessly; EIM keeps the real input in memory). bootd reads the file ~14 s into a cold boot,
@@ -128,7 +128,7 @@ if [ "$COMMAND" = early ]; then
   [ "$(stat -c '%d %i' "$app/luma")" = "$(stat -c '%d %i' "$EXE")" ] || exit 1
   # Luma registers with SAM under this identity (src/platform.rs), as after the helper's apply.
   printf '%s\n' "$HOME_ID" >"$MARKER-target"
-  printf '%s\n' com.winterscoming1.lumenlite >"$MARKER"
+  printf '%s\n' com.winterscoming1.lumen >"$MARKER"
   pin_lastinput || printf '%s early: lastinput not pinned\n' "$(date)" >>"$STATE/boot.log"
   printf '%s early: Luma is Home (uptime %s)\n' "$(date)" "$(cut -d' ' -f1 /proc/uptime)" >>"$STATE/boot.log"
   exit 0
