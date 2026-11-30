@@ -44,6 +44,13 @@ pub const HOME_TILE_WIDTH: f32 = 270.;
 pub const HOME_TILE_PITCH: f32 = 296.4;
 pub const HOME_DOCK_SLOTS: usize = 6;
 pub const HOME_DOCK_PADDING: f32 = 24.;
+/// Lumen: exactly seven favourites on the Icons shelf sit across the six-slot strip at once,
+/// each slot narrower by the same gap stock leaves between cards.
+pub const SHELF_SEVEN_SLOTS: usize = 7;
+pub const SHELF_SEVEN_WIDTH: f32 = (HOME_STRIP_RIGHT
+    - HOME_STRIP_LEFT
+    - (SHELF_SEVEN_SLOTS - 1) as f32 * (HOME_TILE_PITCH - HOME_TILE_WIDTH))
+    / SHELF_SEVEN_SLOTS as f32;
 pub const BACKGROUND_FADE: f32 = 0.4;
 pub const CYCLE_FADE: f32 = 1.6;
 
@@ -927,12 +934,28 @@ impl State {
         favorites
     }
 
+    /// Lumen: the favourites' slot width and pitch — stock's, or seven across on the Icons
+    /// shelf when there are exactly seven.
+    pub fn dock_slot(&self) -> (f32, f32) {
+        if self.preferences.shelf_style == crate::model::ShelfStyle::Icons
+            && self.dock_apps().len() == SHELF_SEVEN_SLOTS
+        {
+            (
+                SHELF_SEVEN_WIDTH,
+                SHELF_SEVEN_WIDTH + HOME_TILE_PITCH - HOME_TILE_WIDTH,
+            )
+        } else {
+            (HOME_TILE_WIDTH, HOME_TILE_PITCH)
+        }
+    }
+
     pub fn scroll_favorites(&mut self, delta: f32) {
         let count = self.dock_apps().len();
+        let (width, pitch) = self.dock_slot();
         let content = if count == 0 {
             0.
         } else {
-            (count - 1) as f32 * HOME_TILE_PITCH + HOME_TILE_WIDTH
+            (count - 1) as f32 * pitch + width
         };
         let max = (content - (HOME_STRIP_RIGHT - HOME_STRIP_LEFT)).max(0.);
         let next = (self.home_scroll + delta).clamp(0., max);

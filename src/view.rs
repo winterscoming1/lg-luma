@@ -8,8 +8,8 @@ use crate::{
     renderer::{Color, Draw, TextStyle, WHITE},
     state::{
         APPS_COLUMNS, APPS_SECTION, Control, DRAWER_NAME_HEIGHT, DRAWER_NAME_TOP,
-        HOME_DOCK_PADDING, HOME_DOCK_SLOTS, HOME_TILE_PITCH, HOME_TILE_WIDTH, INPUTS_SECTION, KEYS,
-        Overlay, Page, Rect, SYSTEM_SECTION, State, Subpage, Target, TextField, WIDGETS_SECTION,
+        HOME_DOCK_PADDING, HOME_DOCK_SLOTS, HOME_TILE_WIDTH, INPUTS_SECTION, KEYS, Overlay, Page,
+        Rect, SYSTEM_SECTION, State, Subpage, Target, TextField, WIDGETS_SECTION,
     },
     weather::{self, Unit},
 };
@@ -1762,7 +1762,8 @@ fn favorites_dock(out: &mut Scene, state: &State, assets: &Assets) {
     let apps = state.dock_apps();
     let card = state.dock_viewport_for(apps.len());
     let left = card.x + HOME_DOCK_PADDING;
-    let scroll = if apps.len() > HOME_DOCK_SLOTS {
+    let (slot_width, pitch) = state.dock_slot();
+    let scroll = if apps.len() > HOME_DOCK_SLOTS && slot_width == HOME_TILE_WIDTH {
         state.home_scroll
     } else {
         0.
@@ -1810,9 +1811,9 @@ fn favorites_dock(out: &mut Scene, state: &State, assets: &Assets) {
     for (index, app) in apps.iter().enumerate() {
         let start = out.draw.len();
         let slot = Rect::new(
-            left + index as f32 * HOME_TILE_PITCH - scroll,
+            left + index as f32 * pitch - scroll,
             dock_y,
-            HOME_TILE_WIDTH,
+            slot_width,
             FACE_HEIGHT,
         );
         let focused = if state.preferences.shelf_style == crate::model::ShelfStyle::Icons {
@@ -1849,7 +1850,8 @@ fn shelf_icon(
     }
     let start = out.draw.len();
     let focused = state.focus == target;
-    let face_w = slot.w * SHELF_FACE_SCALE;
+    // Stock's card size, scaled; a narrower seven-across slot keeps it, room permitting.
+    let face_w = (HOME_TILE_WIDTH * SHELF_FACE_SCALE).min(slot.w - 2. * SHELF_LOZENGE_PAD);
     let face_h = slot.h * SHELF_FACE_SCALE;
     let face = Rect::new(slot.x + (slot.w - face_w) / 2., slot.y + 2., face_w, face_h);
     let name = Rect::new(
@@ -1950,6 +1952,7 @@ const SHELF_ARTWORK_BY_BRAND: &[(&str, &str)] = &[
     ("jellyfin", "shelf-jellyfin"),
     ("bbc-iplayer", "shelf-bbc-iplayer"),
     ("disney-plus", "shelf-disney-plus"),
+    ("spotify", "shelf-spotify"),
 ];
 
 /// Lumen: shelf artwork for apps with no curated brand, by a word in their name.

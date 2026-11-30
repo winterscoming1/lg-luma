@@ -156,3 +156,84 @@ fn icons_shelf_draws_custom_artwork_tinted_white_and_cards_do_not() {
     assert!(artwork(&icons));
     assert!(!artwork(&cards));
 }
+
+fn with_favorites(style: ShelfStyle, count: usize) -> State {
+    let mut state = home(style);
+    let ids: Vec<String> = state
+        .inventory
+        .apps
+        .iter()
+        .take(count)
+        .map(|app| app.id.clone())
+        .collect();
+    state.preferences.favorites = Some(ids);
+    state.focus = Target::App(state.dock_apps()[0].id.clone());
+    state
+}
+
+#[test]
+fn seven_favourites_on_the_icons_shelf_sit_across_at_once() {
+    use crate::state::{HOME_STRIP_LEFT, HOME_STRIP_RIGHT, SHELF_SEVEN_WIDTH};
+    let mut state = with_favorites(ShelfStyle::Icons, 7);
+    let slots = dock_controls(&state);
+    assert_eq!(slots.len(), 7);
+    for (_, [x, _, w, _]) in &slots {
+        assert!((w - SHELF_SEVEN_WIDTH).abs() < 0.01);
+        assert!(*x >= HOME_STRIP_LEFT - 0.01 && x + w <= HOME_STRIP_RIGHT + 0.01);
+    }
+    state.scroll_favorites(1000.);
+    assert_eq!(state.home_scroll, 0.);
+    // The remote walks all seven with no scrolling.
+    for _ in 0..6 {
+        state.direction(Direction::Right, &controls(&state));
+    }
+    assert_eq!(state.focus, slots[6].0);
+    assert_eq!(state.home_scroll, 0.);
+}
+
+#[test]
+fn other_counts_and_the_cards_shelf_keep_stocks_slots() {
+    use crate::state::{HOME_TILE_WIDTH, SHELF_SEVEN_WIDTH};
+    for (style, count) in [
+        (ShelfStyle::Icons, 6),
+        (ShelfStyle::Icons, 8),
+        (ShelfStyle::Cards, 7),
+    ] {
+        let state = with_favorites(style, count);
+        let width = dock_controls(&state)[0].1[2];
+        assert_eq!(width, HOME_TILE_WIDTH, "{style:?} with {count}");
+        assert_ne!(width, SHELF_SEVEN_WIDTH);
+    }
+    let mut eight = with_favorites(ShelfStyle::Icons, 8);
+    eight.scroll_favorites(1000.);
+    assert!(eight.home_scroll > 0.);
+}
+
+#[test]
+fn seven_across_keeps_the_artwork_size_and_the_lozenge_inside_its_slot() {
+    let six = with_favorites(ShelfStyle::Icons, 6);
+    let seven = with_favorites(ShelfStyle::Icons, 7);
+    let lozenge = |state: &State| {
+        scene(state)
+            .draw
+            .into_iter()
+            .find_map(|draw| match draw {
+                Draw::Glass(rect, ..) if rect.y > 800. && rect.w < 300. => Some(rect),
+                _ => None,
+            })
+            .expect("focused lozenge")
+    };
+    let (six_lozenge, seven_lozenge) = (lozenge(&six), lozenge(&seven));
+    assert_eq!(six_lozenge.w, seven_lozenge.w);
+    let slot = dock_controls(&seven)[0].1;
+    assert!(seven_lozenge.x >= slot[0] && seven_lozenge.x + seven_lozenge.w <= slot[0] + slot[2]);
+}
+
+#[test]
+fn spotify_gets_white_custom_artwork() {
+    use crate::model::App;
+    use crate::view::shelf_artwork;
+    let spotify = App::new("spotify-beehive", "Spotify - Music and Podcasts");
+    assert_eq!(spotify.brand, "spotify");
+    assert_eq!(shelf_artwork(&spotify), Some("shelf-spotify"));
+}
