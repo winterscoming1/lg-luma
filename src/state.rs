@@ -54,6 +54,21 @@ pub const SHELF_SEVEN_WIDTH: f32 = (HOME_STRIP_RIGHT
 pub const BACKGROUND_FADE: f32 = 0.4;
 pub const CYCLE_FADE: f32 = 1.6;
 
+/// Lumen: shorter names for apps whose TV name is too long for the shelf, matched by stock's
+/// brand (from the app ID), never by title. Shown wherever Lumen shows the app's name.
+pub const SHORT_APP_NAMES: &[(&str, &str)] = &[("spotify", "Spotify")];
+
+fn shorten_app_names(apps: &mut [App]) {
+    for app in apps {
+        if let Some((_, short)) = SHORT_APP_NAMES
+            .iter()
+            .find(|(brand, _)| app.brand == *brand)
+        {
+            app.title = (*short).into();
+        }
+    }
+}
+
 pub fn unix_now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1050,6 +1065,7 @@ impl State {
     /// device such as a Fire Stick can be a favourite. Its ID is the input's
     /// own launchable app ID, so opening it switches to that input.
     pub fn sync_custom_tiles(&mut self) {
+        shorten_app_names(&mut self.inventory.apps);
         self.inventory
             .apps
             .retain(|app| !app.id.starts_with(CUSTOM_TILE_PREFIX) && app.brand != INPUT_BRAND);

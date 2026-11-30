@@ -237,3 +237,33 @@ fn spotify_gets_white_custom_artwork() {
     assert_eq!(spotify.brand, "spotify");
     assert_eq!(shelf_artwork(&spotify), Some("shelf-spotify"));
 }
+
+#[test]
+fn spotify_is_shown_by_its_short_name_and_other_apps_keep_theirs() {
+    use crate::model::App;
+    let mut state = super::ready();
+    let mut inventory = state.inventory.clone();
+    inventory.apps.retain(|app| app.brand != "spotify");
+    inventory
+        .apps
+        .push(App::new("spotify-beehive", "Spotify - Music and Podcasts"));
+    inventory
+        .apps
+        .push(App::new("com.example.long", "Spotify - Music and Podcasts"));
+    state.set_inventory(inventory, None);
+    let title = |id: &str| {
+        state
+            .inventory
+            .apps
+            .iter()
+            .find(|app| app.id == id)
+            .map(|app| app.title.clone())
+    };
+    assert_eq!(title("spotify-beehive").as_deref(), Some("Spotify"));
+    // Matched by the app, not its title.
+    assert_eq!(
+        title("com.example.long").as_deref(),
+        Some("Spotify - Music and Podcasts")
+    );
+    assert_eq!(title("netflix").as_deref(), Some("Netflix"));
+}
