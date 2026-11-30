@@ -102,3 +102,57 @@ fn icons_keep_stocks_slots_hit_targets_and_navigation() {
     state.direction(crate::state::Direction::Right, &controls);
     assert_eq!(state.focus, Target::App(second));
 }
+
+#[test]
+fn custom_artwork_follows_brand_then_name_and_others_keep_stock() {
+    use crate::model::App;
+    use crate::view::shelf_artwork;
+    assert_eq!(
+        shelf_artwork(&App::new("youtube.leanback.v4", "YouTube AdFree")),
+        Some("shelf-youtube")
+    );
+    assert_eq!(
+        shelf_artwork(&App::new("org.jellyfin.webos", "Jellyfin")),
+        Some("shelf-jellyfin")
+    );
+    assert_eq!(
+        shelf_artwork(&App::new("bbc.iplayer.3.0", "BBC iPlayer")),
+        Some("shelf-bbc-iplayer")
+    );
+    assert_eq!(
+        shelf_artwork(&App::new("com.disney.disneyplus-prod", "Disney+")),
+        Some("shelf-disney-plus")
+    );
+    assert_eq!(
+        shelf_artwork(&App::new("app.immich.webos", "Immich")),
+        Some("shelf-immich")
+    );
+    let mut fire = App::new("com.webos.app.hdmi1", "Fire Stick");
+    fire.brand = crate::model::INPUT_BRAND.into();
+    assert_eq!(shelf_artwork(&fire), Some("shelf-fire-tv"));
+    assert_eq!(
+        shelf_artwork(&App::new("com.webos.app.livetv", "Live TV")),
+        Some("shelf-live-tv")
+    );
+    assert_eq!(shelf_artwork(&App::new("netflix", "Netflix")), None);
+}
+
+#[test]
+fn icons_shelf_draws_custom_artwork_tinted_white_and_cards_do_not() {
+    let artwork = |state: &State| {
+        scene(state)
+            .draw
+            .iter()
+            .any(|d| matches!(d, Draw::TintedImage(path, ..) if path.contains("ui-icons/shelf-")))
+    };
+    let mut icons = home(ShelfStyle::Icons);
+    let mut cards = home(ShelfStyle::Cards);
+    for state in [&mut icons, &mut cards] {
+        let first = state.dock_apps()[0].id.clone();
+        if let Some(app) = state.inventory.apps.iter_mut().find(|app| app.id == first) {
+            app.brand = "youtube".into();
+        }
+    }
+    assert!(artwork(&icons));
+    assert!(!artwork(&cards));
+}

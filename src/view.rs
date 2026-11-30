@@ -1826,14 +1826,31 @@ fn shelf_icon(
         out.shape(lozenge, radius, c(0xffffff, 0.16));
         out.border(lozenge, radius, 1.5, c(0xffffff, 0.45));
     }
-    app_face(
-        out,
-        assets,
-        app,
-        face,
-        state.preferences.language,
-        19.2 * SHELF_FACE_SCALE,
-    );
+    if let Some(artwork) = shelf_artwork(app) {
+        // Lumen: the user's own white artwork, straight on the glass with no card.
+        let box_w = face.w * SHELF_ARTWORK_WIDTH;
+        let box_h = face.h * SHELF_ARTWORK_HEIGHT;
+        out.icon(
+            assets,
+            artwork,
+            Rect::new(
+                face.x + (face.w - box_w) / 2.,
+                face.y + (face.h - box_h) / 2.,
+                box_w,
+                box_h,
+            ),
+            WHITE,
+        );
+    } else {
+        app_face(
+            out,
+            assets,
+            app,
+            face,
+            state.preferences.language,
+            19.2 * SHELF_FACE_SCALE,
+        );
+    }
     let (label, style) = assets.fit_line(&app.title, text(21., 550, -0.01), name.w, 21.);
     out.text(
         label,
@@ -1878,6 +1895,38 @@ const SHELF_FACE_SCALE: f32 = 0.72;
 const SHELF_NAME_GAP: f32 = 9.;
 const SHELF_NAME_HEIGHT: f32 = 28.;
 const SHELF_LOZENGE_PAD: f32 = 13.;
+const SHELF_ARTWORK_WIDTH: f32 = 0.78;
+const SHELF_ARTWORK_HEIGHT: f32 = 0.62;
+
+/// Lumen: the user's own shelf artwork (`assets/ui-icons/shelf-*.svg`), by curated brand.
+const SHELF_ARTWORK_BY_BRAND: &[(&str, &str)] = &[
+    ("live-tv", "shelf-live-tv"),
+    ("youtube", "shelf-youtube"),
+    ("jellyfin", "shelf-jellyfin"),
+    ("bbc-iplayer", "shelf-bbc-iplayer"),
+    ("disney-plus", "shelf-disney-plus"),
+];
+
+/// Lumen: shelf artwork for apps with no curated brand, by a word in their name.
+/// Inputs shown as apps carry their custom name, so this follows the cable.
+const SHELF_ARTWORK_BY_NAME: &[(&str, &str)] =
+    &[("immich", "shelf-immich"), ("fire", "shelf-fire-tv")];
+
+/// Lumen: the custom artwork drawn for an app on the Icons shelf, if it has one.
+/// Anything without one keeps stock's artwork.
+pub(crate) fn shelf_artwork(app: &App) -> Option<&'static str> {
+    if let Some((_, name)) = SHELF_ARTWORK_BY_BRAND
+        .iter()
+        .find(|(brand, _)| app.brand == *brand)
+    {
+        return Some(name);
+    }
+    let title = app.title.to_lowercase();
+    SHELF_ARTWORK_BY_NAME
+        .iter()
+        .find(|(word, _)| title.contains(word))
+        .map(|(_, name)| *name)
+}
 
 /// The Forecast weather style: today's temperature, then the next days' icon and high.
 struct ForecastCapsule {
