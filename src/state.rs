@@ -28,6 +28,8 @@ pub const SETTINGS_LIST_BOTTOM_PADDING: f32 = 48.;
 pub const SMOOTH_DRAWER_FADE_SETTING: usize = 19;
 /// Lumen: Settings, General, Glass (smoked or clear). Far from stock's indices.
 pub const GLASS_STYLE_SETTING: usize = 40;
+/// Lumen: Settings, General, Shelf (cards or icons). Far from stock's indices.
+pub const SHELF_STYLE_SETTING: usize = 41;
 pub const APPS_COLUMNS: usize = 6;
 pub const DRAWER_PADDING: f32 = 24.;
 pub const DRAWER_NAME_TOP: f32 = 12.;
@@ -3227,6 +3229,12 @@ impl State {
                         self.preferences.glass_style = match self.preferences.glass_style {
                             crate::model::GlassStyle::Smoked => crate::model::GlassStyle::Clear,
                             crate::model::GlassStyle::Clear => crate::model::GlassStyle::Smoked,
+                        }
+                    }
+                    SHELF_STYLE_SETTING => {
+                        self.preferences.shelf_style = match self.preferences.shelf_style {
+                            crate::model::ShelfStyle::Cards => crate::model::ShelfStyle::Icons,
+                            crate::model::ShelfStyle::Icons => crate::model::ShelfStyle::Cards,
                         }
                     }
                     12 => {

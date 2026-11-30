@@ -263,6 +263,26 @@ impl GlassStyle {
     }
 }
 
+/// Lumen: how Home's favourites shelf draws its apps. Stock's full-size cards are the
+/// default; Icons draws each app's artwork smaller, straight on the glass, with its name
+/// below and a glass lozenge behind the focused app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShelfStyle {
+    #[default]
+    Cards,
+    Icons,
+}
+
+impl ShelfStyle {
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Self::Cards => "shelfCards",
+            Self::Icons => "shelfIcons",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AppDrawerStyle {
@@ -610,6 +630,7 @@ pub struct Preferences {
     pub wallpaper_cycle: bool,
     pub wallpaper_gradient: bool,
     pub glass_style: GlassStyle,
+    pub shelf_style: ShelfStyle,
     /// Unix seconds of the last automatic or chosen wallpaper change, for the timed modes.
     pub wallpaper_changed: u64,
 }
@@ -664,6 +685,7 @@ impl Default for Preferences {
             wallpaper_cycle: false,
             wallpaper_gradient: true,
             glass_style: GlassStyle::default(),
+            shelf_style: ShelfStyle::default(),
             wallpaper_changed: 0,
         }
     }

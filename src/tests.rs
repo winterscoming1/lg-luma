@@ -50,6 +50,8 @@ mod top_row_tests;
 mod forecast_tests;
 #[path = "glass-style-tests.rs"]
 mod glass_style_tests;
+#[path = "shelf-style-tests.rs"]
+mod shelf_style_tests;
 
 fn ready() -> State {
     let mut state = State::new(Preferences::default());

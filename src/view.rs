@@ -1764,24 +1764,120 @@ fn favorites_dock(out: &mut Scene, state: &State, assets: &Assets) {
     let mut cards = Vec::new();
     for (index, app) in apps.iter().enumerate() {
         let start = out.draw.len();
-        let focused = tile(
-            out,
-            state,
-            assets,
-            app,
-            Rect::new(
-                left + index as f32 * HOME_TILE_PITCH - scroll,
-                dock_y,
-                HOME_TILE_WIDTH,
-                FACE_HEIGHT,
-            ),
-            Some(card),
+        let slot = Rect::new(
+            left + index as f32 * HOME_TILE_PITCH - scroll,
+            dock_y,
+            HOME_TILE_WIDTH,
+            FACE_HEIGHT,
         );
+        let focused = if state.preferences.shelf_style == crate::model::ShelfStyle::Icons {
+            shelf_icon(out, state, assets, app, slot, card)
+        } else {
+            tile(out, state, assets, app, slot, Some(card))
+        };
         cards.push((start, out.draw.len(), focused));
     }
     batch_cards(&mut out.draw, &cards);
     out.draw.push(Draw::Clip(Some(state.content_viewport())));
 }
+
+/// Lumen: Settings, General, Shelf, Icons. Stock's artwork for each app, smaller and
+/// straight on the shelf's glass with no card shadow, its name below, and a glass lozenge
+/// behind the focused app in place of stock's white ring. The slot, hit target and
+/// navigation are stock's card's, so only the drawing changes.
+fn shelf_icon(
+    out: &mut Scene,
+    state: &State,
+    assets: &Assets,
+    app: &App,
+    slot: Rect,
+    dock: Rect,
+) -> bool {
+    let target = if state.page == Page::Apps {
+        Target::DockApp(app.id.clone())
+    } else {
+        Target::App(app.id.clone())
+    };
+    out.control(target.clone(), slot, true);
+    if slot.x + slot.w + 40. < dock.x || slot.x - 40. > dock.x + dock.w {
+        return false;
+    }
+    let start = out.draw.len();
+    let focused = state.focus == target;
+    let face_w = slot.w * SHELF_FACE_SCALE;
+    let face_h = slot.h * SHELF_FACE_SCALE;
+    let face = Rect::new(slot.x + (slot.w - face_w) / 2., slot.y + 2., face_w, face_h);
+    let name = Rect::new(
+        slot.x + 8.,
+        face.y + face.h + SHELF_NAME_GAP,
+        slot.w - 16.,
+        SHELF_NAME_HEIGHT,
+    );
+    if focused {
+        let lozenge = Rect::new(
+            face.x - SHELF_LOZENGE_PAD,
+            face.y - SHELF_LOZENGE_PAD,
+            face.w + 2. * SHELF_LOZENGE_PAD,
+            name.y + name.h - face.y + 2. * SHELF_LOZENGE_PAD,
+        );
+        let radius = 19.2 * SHELF_FACE_SCALE + SHELF_LOZENGE_PAD;
+        out.shadow(lozenge, radius, 26., 8., 0.18);
+        out.glass(lozenge, radius);
+        out.shape(lozenge, radius, c(0xffffff, 0.16));
+        out.border(lozenge, radius, 1.5, c(0xffffff, 0.45));
+    }
+    app_face(
+        out,
+        assets,
+        app,
+        face,
+        state.preferences.language,
+        19.2 * SHELF_FACE_SCALE,
+    );
+    let (label, style) = assets.fit_line(&app.title, text(21., 550, -0.01), name.w, 21.);
+    out.text(
+        label,
+        name,
+        style,
+        if focused { WHITE } else { c(0xffffff, 0.86) },
+        true,
+    );
+    if state.moving.as_ref() == Some(&app.id) {
+        let indicator = Rect::new(
+            face.x + face.w / 2. - 37.6,
+            face.y + face.h - 30.,
+            75.2,
+            24.,
+        );
+        out.shape(indicator, 16., c(0x101318, 0.79));
+        let arrow = 16.;
+        let y = indicator.y + (indicator.h - arrow) / 2.;
+        out.icon(
+            assets,
+            "left",
+            Rect::new(indicator.x + 14., y, arrow, arrow),
+            c(0xededed, 1.),
+        );
+        out.icon(
+            assets,
+            "arrow",
+            Rect::new(indicator.x + indicator.w - 14. - arrow, y, arrow, arrow),
+            c(0xededed, 1.),
+        );
+    }
+    if state.pressed.as_ref() == Some(&target) {
+        out.fade(start, 1., 0.85);
+    }
+    if state.moving.is_some() && state.moving.as_ref() != Some(&app.id) {
+        out.fade(start, 0.48, 1.);
+    }
+    focused
+}
+
+const SHELF_FACE_SCALE: f32 = 0.72;
+const SHELF_NAME_GAP: f32 = 9.;
+const SHELF_NAME_HEIGHT: f32 = 28.;
+const SHELF_LOZENGE_PAD: f32 = 13.;
 
 /// The Forecast weather style: today's temperature, then the next days' icon and high.
 struct ForecastCapsule {
@@ -3700,6 +3796,13 @@ fn settings_content(out: &mut Scene, state: &State, assets: &Assets) {
                     "glassStyle",
                     "sparkles",
                     Some(language.t(state.preferences.glass_style.label_key())),
+                    false,
+                ),
+                (
+                    crate::state::SHELF_STYLE_SETTING,
+                    "shelfStyle",
+                    "panels-top-left",
+                    Some(language.t(state.preferences.shelf_style.label_key())),
                     false,
                 ),
             ]
