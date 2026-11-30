@@ -3387,6 +3387,8 @@ impl State {
                     Some(Subpage::TimeFormat) => self.preferences.show_seconds = index == 1,
                     Some(Subpage::TopRow) => {
                         self.preferences.top_row = crate::model::TopRow::ALL[index.min(1)];
+                        // A forecast coming back from the top row needs a free grid slot.
+                        self.preferences.sanitize();
                     }
                     Some(Subpage::DateFormat) => {
                         self.preferences.date_format = crate::model::DateFormat::ALL

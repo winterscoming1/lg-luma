@@ -776,9 +776,51 @@ fn glass_top_row(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDat
         );
         out.control(target, rect, false);
     }
+    top_row_forecast(out, state, assets, now);
+}
+
+/// Lumen: the weather widget drawn in the glass top row rather than on the grid. Without a
+/// location it stays on the grid, so stock's setup prompt still shows; with one, the top row
+/// stays empty until the first reading arrives.
+fn top_row_forecast_widget(state: &State) -> Option<HomeWidget> {
+    state
+        .preferences
+        .widgets()
+        .into_iter()
+        .find(|widget| state.preferences.widget_in_top_row(*widget))
+}
+
+/// Lumen: the forecast capsule in the top row, left of the round buttons. Home only; it
+/// fades as the drawer rises, like the widgets it came from.
+fn top_row_forecast(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDateTime) {
+    if state.page != Page::Home {
+        return;
+    }
+    let Some(widget) = top_row_forecast_widget(state) else {
+        return;
+    };
+    let Some(capsule) = forecast_capsule(state, widget, now) else {
+        return;
+    };
+    let icons = state
+        .preferences
+        .weather_settings(widget)
+        .visible_icon_style();
+    let right = 1836. - 2. * TOP_ROW_BUTTON - 18. - TOP_ROW_FORECAST_GAP;
+    let start = out.draw.len();
+    paint_forecast(
+        out,
+        assets,
+        icons,
+        &capsule,
+        right - forecast_width(assets, &capsule, icons),
+        44.,
+    );
+    out.fade(start, 1. - state.drawer_progress(), 1.);
 }
 
 const TOP_ROW_BUTTON: f32 = 72.;
+const TOP_ROW_FORECAST_GAP: f32 = 18.;
 const TOP_ROW_CLOCK_SIZE: f32 = 112.;
 const TOP_ROW_CLOCK_Y: f32 = 36.;
 
@@ -1464,6 +1506,9 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
             continue;
         }
         if widget.kind() == HomeWidget::Weather {
+            if state.preferences.widget_in_top_row(widget) {
+                continue;
+            }
             let config = state.preferences.weather_settings(widget);
             if config.style == crate::model::WeatherStyle::Forecast && !config.small {
                 if let Some(capsule) = forecast_capsule(state, widget, now) {
@@ -4350,12 +4395,11 @@ fn widget_grid(out: &mut Scene, state: &State, assets: &Assets, moving: Option<H
             false,
         );
     }
-    for other in state
-        .preferences
-        .widgets()
-        .into_iter()
-        .filter(|other| Some(*other) != moving && state.preferences.has_widget(*other))
-    {
+    for other in state.preferences.widgets().into_iter().filter(|other| {
+        Some(*other) != moving
+            && state.preferences.has_widget(*other)
+            && !state.preferences.widget_in_top_row(*other)
+    }) {
         let rect = map(configured_widget_rect(
             state,
             other,

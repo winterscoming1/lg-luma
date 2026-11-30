@@ -239,3 +239,129 @@ fn the_forecast_is_the_fourth_widget_style_and_saves_on_selection() {
         "forecast"
     );
 }
+
+fn top_row_glass(state: &State) -> Vec<Rect> {
+    scene(state)
+        .draw
+        .into_iter()
+        .filter_map(|draw| match draw {
+            Draw::Glass(rect, ..) if rect.h == 72. && rect.w > 72. => Some(rect),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn with_the_glass_top_row_the_forecast_moves_up_beside_the_round_buttons() {
+    let mut state = forecast(week());
+    state.preferences.top_row = crate::model::TopRow::GlassButtons;
+    let glass = top_row_glass(&state);
+    assert_eq!(glass.len(), 1);
+    assert_eq!(glass[0].y, 44.);
+    // Left of the Inputs button (x 1674), with the buttons' own 18 px gap.
+    assert_eq!(glass[0].x + glass[0].w, 1656.);
+    assert!(glass[0].x > 1000.);
+}
+
+#[test]
+fn the_classic_top_row_keeps_the_forecast_on_the_grid() {
+    let glass = top_row_glass(&forecast(week()));
+    assert_eq!(glass.len(), 1);
+    assert_eq!(glass[0].y, 188.);
+}
+
+#[test]
+fn turning_the_weather_off_hides_the_top_row_forecast() {
+    let mut state = forecast(week());
+    state.preferences.top_row = crate::model::TopRow::GlassButtons;
+    state.preferences.show_weather = false;
+    assert!(top_row_glass(&state).is_empty());
+}
+
+#[test]
+fn without_a_location_the_glass_top_row_keeps_stock_setup_on_the_grid() {
+    let mut state = forecast(week());
+    state.preferences.top_row = crate::model::TopRow::GlassButtons;
+    state.preferences.weather_location = None;
+    assert!(top_row_glass(&state).is_empty());
+    assert!(
+        controls(&state)
+            .iter()
+            .any(|control| control.target == Target::WeatherConfigure)
+    );
+}
+
+#[test]
+fn other_weather_styles_stay_on_the_grid_with_the_glass_top_row() {
+    let mut state = forecast(week());
+    state.preferences.top_row = crate::model::TopRow::GlassButtons;
+    state.preferences.weather_style = WeatherStyle::Standard;
+    assert!(!top_row_glass(&state).iter().any(|rect| rect.y == 44.));
+}
+
+fn glass_forecast() -> State {
+    let mut state = forecast(week());
+    state.preferences.top_row = crate::model::TopRow::GlassButtons;
+    state
+}
+
+#[test]
+fn the_top_row_forecast_frees_its_grid_slot() {
+    let state = glass_forecast();
+    let slot = WidgetPosition { column: 4, row: 0 };
+    assert!(state.preferences.widget_in_top_row(HomeWidget::Weather));
+    assert_eq!(state.preferences.widget_at(slot), None);
+    // Greeting is four cells wide: from column 2 it runs over the forecast's old slot.
+    assert!(
+        state
+            .preferences
+            .can_place_widget(HomeWidget::Greeting, WidgetPosition { column: 2, row: 0 })
+    );
+    let mut sanitized = state.preferences.clone();
+    sanitized.sanitize();
+    assert_eq!(sanitized.weather_position, slot);
+}
+
+#[test]
+fn the_classic_top_row_keeps_the_forecast_slot_taken() {
+    let state = forecast(week());
+    assert!(!state.preferences.widget_in_top_row(HomeWidget::Weather));
+    assert_eq!(
+        state
+            .preferences
+            .widget_at(WidgetPosition { column: 4, row: 0 }),
+        Some(HomeWidget::Weather)
+    );
+}
+
+#[test]
+fn without_a_reading_the_top_row_forecast_leaves_the_grid_empty() {
+    let mut state = glass_forecast();
+    state.weather.cache = None;
+    assert!(top_row_glass(&state).is_empty());
+    assert!(
+        !controls(&state)
+            .iter()
+            .any(|control| control.target == Target::WeatherConfigure)
+    );
+}
+
+#[test]
+fn back_to_the_classic_top_row_the_forecast_finds_a_free_slot() {
+    let mut state = glass_forecast();
+    // Something else takes the freed slot while the forecast is in the top row.
+    state.preferences.greeting_position = WidgetPosition { column: 2, row: 0 };
+    state.preferences.sanitize();
+    assert_eq!(
+        state.preferences.greeting_position,
+        WidgetPosition { column: 2, row: 0 }
+    );
+    state.preferences.top_row = crate::model::TopRow::Classic;
+    state.preferences.sanitize();
+    assert!(state.preferences.show_weather);
+    assert!(
+        state
+            .preferences
+            .can_place_widget(HomeWidget::Weather, state.preferences.weather_position)
+    );
+}

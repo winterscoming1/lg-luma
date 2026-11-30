@@ -911,6 +911,7 @@ impl Preferences {
             let anchor = self.widget_position(*widget);
             let (w, h) = self.widget_span(*widget);
             self.has_widget(*widget)
+                && !self.widget_in_top_row(*widget)
                 && position.column >= anchor.column
                 && position.row >= anchor.row
                 && u16::from(position.column) < u16::from(anchor.column) + u16::from(w)
@@ -918,12 +919,27 @@ impl Preferences {
         })
     }
 
+    /// Lumen: a shown 7-day forecast moves into the glass top row once it has a place, and
+    /// then holds no grid cells, so another widget can take its slot. Turning the weather
+    /// off, another style, the small size or the classic top row bring it back to the grid.
+    pub fn widget_in_top_row(&self, widget: HomeWidget) -> bool {
+        let config = self.weather_settings(widget);
+        self.top_row == TopRow::GlassButtons
+            && widget.kind() == HomeWidget::Weather
+            && self.has_widget(widget)
+            && config.style == WeatherStyle::Forecast
+            && !config.small
+            && config.location.is_some()
+    }
+
     pub fn can_place_widget(&self, widget: HomeWidget, position: WidgetPosition) -> bool {
         self.widget_fits(widget, position)
             && self
                 .widgets()
                 .into_iter()
-                .filter(|other| *other != widget && self.has_widget(*other))
+                .filter(|other| {
+                    *other != widget && self.has_widget(*other) && !self.widget_in_top_row(*other)
+                })
                 .all(|other| {
                     !position.overlaps(
                         self.widget_span(widget),
@@ -1107,6 +1123,9 @@ impl Preferences {
         }
         let mut placed = Vec::new();
         for widget in self.widgets() {
+            if self.widget_in_top_row(widget) {
+                continue;
+            }
             if !self.has_widget(widget) {
                 if !self.widget_fits(widget, self.widget_position(widget)) {
                     self.set_widget_position(widget, widget.default_position());
