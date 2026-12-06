@@ -283,6 +283,7 @@ pub struct State {
     pub active_weather: HomeWidget,
     pub extra_weather: Vec<weather::Weather>,
     pub markets: crate::markets::Markets,
+    pub calendar: crate::calendar::Calendar,
     pub page: Page,
     pub focus: Target,
     pub inventory: Inventory,
@@ -387,6 +388,7 @@ impl State {
             panel_started: None,
             weather: weather::Weather::default(),
             markets: crate::markets::Markets::default(),
+            calendar: crate::calendar::Calendar::default(),
             active_weather: HomeWidget::Weather,
             widget_position_cell: 0,
             extra_weather: (0..HOME_GRID_CELLS)
@@ -1426,7 +1428,7 @@ impl State {
             cell,
             restore: self.focus.clone(),
         });
-        self.focus = HomeWidget::ALL
+        self.focus = HomeWidget::CATALOG
             .into_iter()
             .find_map(|kind| self.preferences.available_widget(kind))
             .map_or(Target::CloseDialog, Target::AddWidget);
@@ -3003,7 +3005,11 @@ impl State {
                     .and_then(|position| self.preferences.widget_at(position))
                 {
                     self.overlay = Some(Overlay::WidgetOptions { cell });
-                    self.focus = Target::ConfigureWidget(widget);
+                    self.focus = if widget == HomeWidget::Calendar {
+                        Target::MoveWidget(widget)
+                    } else {
+                        Target::ConfigureWidget(widget)
+                    };
                 } else {
                     self.open_widget_catalog(cell);
                 }
@@ -3051,6 +3057,8 @@ impl State {
                     return vec![Effect::Save];
                 }
             }
+            // Lumen: the calendar has no settings page.
+            Target::ConfigureWidget(HomeWidget::Calendar) => {}
             Target::ConfigureWidget(widget) => {
                 if self.page != Page::Settings {
                     self.open(2);

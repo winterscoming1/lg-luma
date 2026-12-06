@@ -1505,6 +1505,10 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
             market_widget(out, state, assets, widget, cell);
             continue;
         }
+        if widget == HomeWidget::Calendar {
+            calendar_widget(out, state, assets, cell, now);
+            continue;
+        }
         if widget.kind() == HomeWidget::Weather {
             if state.preferences.widget_in_top_row(widget) {
                 continue;
@@ -1633,6 +1637,180 @@ fn home_widgets(out: &mut Scene, state: &State, assets: &Assets, now: OffsetDate
         );
     }
     out.fade(start, 1. - state.drawer_progress(), 1.);
+}
+
+const CALENDAR_PADDING: f32 = 24.;
+const CALENDAR_HEADING: f32 = 26.;
+const CALENDAR_ROW: f32 = 31.;
+const CALENDAR_GAP: f32 = 8.;
+/// The time column: room for "11:30 PM", or for "23:30" on the 24-hour clock.
+const CALENDAR_TIME_12: f32 = 108.;
+const CALENDAR_TIME_24: f32 = 76.;
+
+/// One line of the calendar card: a day heading, or an event with its start time.
+#[derive(Debug, PartialEq)]
+enum CalendarLine {
+    Heading(String),
+    Event(Option<String>, String),
+    Note(String),
+}
+
+fn calendar_day_label(language: Language, day: time::Date, today: time::Date) -> String {
+    if day == today {
+        language.t("calendarToday").to_owned()
+    } else if today.next_day() == Some(day) {
+        language.t("calendarTomorrow").to_owned()
+    } else {
+        format!(
+            "{} {}",
+            weekday_short(language, day.to_julian_day()),
+            day.day()
+        )
+    }
+}
+
+/// The card's lines, grouped by day, cut to what fits in `height`. A heading never ends the
+/// card without at least one of its events under it. None when there is nothing to show.
+fn calendar_lines(state: &State, now: OffsetDateTime, height: f32) -> Option<Vec<CalendarLine>> {
+    let language = state.preferences.language;
+    if state.calendar.not_set_up {
+        return Some(vec![CalendarLine::Note(
+            language.t("calendarNotSetUp").to_owned(),
+        )]);
+    }
+    let today = now.date();
+    let events: Vec<_> = state
+        .calendar
+        .events
+        .as_ref()?
+        .iter()
+        .filter(|event| event.day >= today)
+        .filter(|event| event.end.is_none_or(|end| end > now))
+        .collect();
+    if events.is_empty() {
+        return Some(vec![CalendarLine::Note(
+            language.t("calendarNothing").to_owned(),
+        )]);
+    }
+    let mut lines = Vec::new();
+    let mut used = 0.;
+    let mut day = None;
+    for event in events {
+        let heading = (day != Some(event.day))
+            .then(|| (if day.is_some() { CALENDAR_GAP } else { 0. }) + CALENDAR_HEADING);
+        if used + heading.unwrap_or(0.) + CALENDAR_ROW > height {
+            break;
+        }
+        if let Some(extra) = heading {
+            lines.push(CalendarLine::Heading(calendar_day_label(
+                language, event.day, today,
+            )));
+            used += extra;
+            day = Some(event.day);
+        }
+        lines.push(CalendarLine::Event(
+            event
+                .start
+                .map(|start| language.clock(start, state.preferences.hour_24, false)),
+            event.title.clone(),
+        ));
+        used += CALENDAR_ROW;
+    }
+    Some(lines)
+}
+
+/// Lumen: a glass card with the next events from Home Assistant. Draws nothing while loading
+/// or while Home Assistant cannot be reached, so Home stays as it was.
+fn calendar_widget(
+    out: &mut Scene,
+    state: &State,
+    assets: &Assets,
+    cell: Rect,
+    now: OffsetDateTime,
+) {
+    let inner = cell.inset(CALENDAR_PADDING);
+    let Some(lines) = calendar_lines(state, now, inner.h) else {
+        return;
+    };
+    // The card hugs its lines, so a quiet fortnight is a small card, not an empty one.
+    let height = lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| match line {
+            CalendarLine::Heading(_) if index > 0 => CALENDAR_GAP + CALENDAR_HEADING,
+            CalendarLine::Heading(_) => CALENDAR_HEADING,
+            _ => CALENDAR_ROW,
+        })
+        .sum::<f32>()
+        + CALENDAR_PADDING * 2.
+        - 4.;
+    let card = Rect::new(cell.x, cell.y, cell.w, height.min(cell.h));
+    out.shadow(card, 28., 24., 8., 0.18);
+    out.glass(card, 28.);
+    let time_width = if state.preferences.hour_24 {
+        CALENDAR_TIME_24
+    } else {
+        CALENDAR_TIME_12
+    };
+    let mut y = inner.y;
+    let mut first = true;
+    for line in lines {
+        match line {
+            CalendarLine::Heading(label) => {
+                if !first {
+                    y += CALENDAR_GAP;
+                }
+                let (label, style) = assets.fit_line(&label, text(15., 600, 0.06), inner.w, 12.);
+                out.text(
+                    label,
+                    Rect::new(inner.x, y + 2., inner.w, 20.),
+                    style,
+                    c(0xf5f5f5, 0.75),
+                    false,
+                );
+                y += CALENDAR_HEADING;
+            }
+            CalendarLine::Event(time, title) => {
+                // All-day events keep the title column, with a short bar in place of a time.
+                if let Some(time) = time {
+                    let (time, style) =
+                        assets.fit_line(&time, text(19., 600, 0.), time_width - 8., 14.);
+                    out.text(
+                        time,
+                        Rect::new(inner.x, y + 2., time_width - 8., 26.),
+                        style,
+                        WHITE,
+                        false,
+                    );
+                } else {
+                    out.shape(Rect::new(inner.x, y + 13., 28., 4.), 2., c(0xffffff, 0.7));
+                }
+                let left = inner.x + time_width;
+                let width = inner.x + inner.w - left;
+                let (title, style) = assets.fit_line(&title, text(19., 500, 0.), width, 19.);
+                out.text(
+                    title,
+                    Rect::new(left, y + 2., width, 26.),
+                    style,
+                    WHITE,
+                    false,
+                );
+                y += CALENDAR_ROW;
+            }
+            CalendarLine::Note(note) => {
+                let (note, style) = assets.fit_line(&note, text(19., 500, 0.), inner.w, 14.);
+                out.text(
+                    note,
+                    Rect::new(inner.x, y + 2., inner.w, 26.),
+                    style,
+                    c(0xf5f5f5, 0.85),
+                    false,
+                );
+                y += CALENDAR_ROW;
+            }
+        }
+        first = false;
+    }
 }
 
 fn market_widget(out: &mut Scene, state: &State, assets: &Assets, kind: HomeWidget, cell: Rect) {
@@ -4433,7 +4611,7 @@ fn widget_grid(out: &mut Scene, state: &State, assets: &Assets, moving: Option<H
             );
             out.ring(rect, 8.);
             if state.preferences.widget_at(position).is_none()
-                && HomeWidget::ALL
+                && HomeWidget::CATALOG
                     .into_iter()
                     .any(|widget| state.preferences.available_widget(widget).is_some())
             {
@@ -5016,17 +5194,18 @@ fn widget_menu(out: &mut Scene, state: &State, assets: &Assets, cell: usize, cat
         WidgetPosition::from_cell(cell).and_then(|position| state.preferences.widget_at(position));
     let mut actions = Vec::new();
     if catalog {
-        for widget in HomeWidget::ALL
+        for widget in HomeWidget::CATALOG
             .into_iter()
             .filter_map(|widget| state.preferences.available_widget(widget))
         {
             actions.push((Target::AddWidget(widget), widget.key(), "grid"));
         }
     } else if let Some(widget) = widget {
-        actions.extend([
-            (Target::ConfigureWidget(widget), "configure", "settings"),
-            (Target::MoveWidget(widget), "move", "left"),
-        ]);
+        // Lumen: the calendar has nothing to set on the TV; its file is set up over SSH.
+        if widget != HomeWidget::Calendar {
+            actions.push((Target::ConfigureWidget(widget), "configure", "settings"));
+        }
+        actions.push((Target::MoveWidget(widget), "move", "left"));
         if widget.kind() == HomeWidget::Weather {
             actions.push((Target::WeatherSize, "widgetSize", "grid"));
         }

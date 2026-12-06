@@ -443,6 +443,8 @@ pub enum HomeWidget {
     ExtraWeather(u8),
     ExtraCrypto(u8),
     ExtraStocks(u8),
+    /// Lumen: the shared calendar, read from Home Assistant (see `crate::calendar`).
+    Calendar,
 }
 
 impl HomeWidget {
@@ -456,12 +458,22 @@ impl HomeWidget {
     }
 
     pub const ALL: [Self; 4] = [Self::Greeting, Self::Weather, Self::Crypto, Self::Stocks];
+    /// Lumen: what the add-widget list offers — stock's four, then the calendar. Stock's `ALL`
+    /// is left as it is, so its tests keep their meaning.
+    pub const CATALOG: [Self; 5] = [
+        Self::Greeting,
+        Self::Weather,
+        Self::Crypto,
+        Self::Stocks,
+        Self::Calendar,
+    ];
 
     pub fn span(self) -> (u8, u8) {
         match self.kind() {
             Self::Greeting => (4, 1),
             Self::Weather => (2, 2),
             Self::Crypto | Self::Stocks => (1, 1),
+            Self::Calendar => (2, 2),
             _ => unreachable!(),
         }
     }
@@ -472,6 +484,7 @@ impl HomeWidget {
             Self::Greeting => "greeting",
             Self::Crypto => "crypto",
             Self::Stocks => "stocks",
+            Self::Calendar => "calendar",
             _ => unreachable!(),
         }
     }
@@ -483,6 +496,8 @@ impl HomeWidget {
                 Self::Weather => 0,
                 Self::Crypto => 0,
                 Self::Stocks => 1,
+                // Top right, under the round buttons.
+                Self::Calendar => 4,
                 _ => unreachable!(),
             },
             row: match self.kind() {
@@ -578,6 +593,8 @@ pub struct Preferences {
     pub crypto: crate::markets::Settings,
     #[serde(deserialize_with = "crate::markets::deserialize_settings")]
     pub stocks: crate::markets::Settings,
+    #[serde(deserialize_with = "crate::calendar::deserialize_settings")]
+    pub calendar: crate::calendar::Settings,
     pub weather_small: bool,
     pub weather_show_location: bool,
     pub weather_show_icon: bool,
@@ -647,6 +664,7 @@ impl Default for Preferences {
                 position: HomeWidget::Stocks.default_position(),
                 ..Default::default()
             },
+            calendar: crate::calendar::Settings::default(),
             weather_small: false,
             weather_show_location: true,
             weather_show_icon: true,
@@ -698,6 +716,7 @@ impl Preferences {
             .chain((0..self.extra_crypto.len()).map(|i| HomeWidget::ExtraCrypto(i as u8)))
             .chain((0..self.extra_stocks.len()).map(|i| HomeWidget::ExtraStocks(i as u8)))
             .chain((0..self.extra_weather.len()).map(|i| HomeWidget::ExtraWeather(i as u8)))
+            .chain(std::iter::once(HomeWidget::Calendar))
             .collect()
     }
 
@@ -853,6 +872,7 @@ impl Preferences {
             HomeWidget::ExtraWeather(i) => self.extra_weather[usize::from(i)].position,
             HomeWidget::ExtraCrypto(i) => self.extra_crypto[usize::from(i)].position,
             HomeWidget::ExtraStocks(i) => self.extra_stocks[usize::from(i)].position,
+            HomeWidget::Calendar => self.calendar.position,
         }
     }
 
@@ -874,6 +894,7 @@ impl Preferences {
                 .extra_stocks
                 .get(usize::from(i))
                 .is_some_and(|s| s.enabled),
+            HomeWidget::Calendar => self.calendar.enabled,
         }
     }
 
@@ -903,6 +924,7 @@ impl Preferences {
             HomeWidget::ExtraWeather(i) => self.extra_weather[usize::from(i)].enabled = present,
             HomeWidget::ExtraCrypto(i) => self.extra_crypto[usize::from(i)].enabled = present,
             HomeWidget::ExtraStocks(i) => self.extra_stocks[usize::from(i)].enabled = present,
+            HomeWidget::Calendar => self.calendar.enabled = present,
         }
     }
 
@@ -966,6 +988,7 @@ impl Preferences {
             HomeWidget::ExtraWeather(i) => self.extra_weather[usize::from(i)].position = position,
             HomeWidget::ExtraCrypto(i) => self.extra_crypto[usize::from(i)].position = position,
             HomeWidget::ExtraStocks(i) => self.extra_stocks[usize::from(i)].position = position,
+            HomeWidget::Calendar => self.calendar.position = position,
         }
     }
 

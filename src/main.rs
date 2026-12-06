@@ -5,6 +5,7 @@ mod app_artwork;
 #[path = "app-subscription.rs"]
 mod app_subscription;
 mod branding;
+mod calendar;
 mod companion;
 mod damage;
 mod diagnostics;
@@ -853,6 +854,9 @@ fn run() -> Result<(), String> {
             && options.frames.is_none()
             && options.screenshot.is_none(),
     )?;
+    // Lumen: scripted captures read the calendar only when a test file sits beside their
+    // preferences, which only a desktop run can have.
+    let calendar_service = calendar::Service::new(&preferences_path, true)?;
     let platform = Platform::new(webos);
     let webhook_service = webhook::Service::new();
     let update_service = update::Service::new(public_update_checks);
@@ -1517,6 +1521,13 @@ fn run() -> Result<(), String> {
             visible,
             OffsetDateTime::now_utc().unix_timestamp(),
         );
+        state.dirty |= state.calendar.tick(
+            &calendar_service,
+            &state.preferences,
+            state.page,
+            visible,
+            OffsetDateTime::now_utc().to_offset(local_offset),
+        );
         if std::mem::take(&mut state.update_check_requested) {
             if let Some(version) = &options.test_update_version {
                 state.update_response(Ok(
@@ -2113,6 +2124,13 @@ fn run() -> Result<(), String> {
             state.page,
             visible,
             OffsetDateTime::now_utc().unix_timestamp(),
+        );
+        state.dirty |= state.calendar.tick(
+            &calendar_service,
+            &state.preferences,
+            state.page,
+            visible,
+            OffsetDateTime::now_utc().to_offset(local_offset),
         );
         // SDL-webOS disables text input when its own panel is dismissed, even
         // if it did not forward a Back/Return key to the application.
