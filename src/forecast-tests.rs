@@ -26,6 +26,7 @@ fn week() -> Vec<Day> {
             day: EPOCH_DAY + offset,
             code: [3, 61, 61, 3, 0, 0, 3][offset as usize],
             high: [8., 9., 10., 8., 7., 6., 8.][offset as usize],
+            wind: None,
         })
         .collect()
 }
@@ -78,12 +79,14 @@ fn daily_forecast_is_read_by_date_and_unreadable_days_are_dropped() {
             Day {
                 day: start,
                 code: 3,
-                high: 8.1
+                high: 8.1,
+                wind: None
             },
             Day {
                 day: start + 1,
                 code: 61,
-                high: 9.4
+                high: 9.4,
+                wind: None
             },
         ]
     );
@@ -364,4 +367,75 @@ fn back_to_the_classic_top_row_the_forecast_finds_a_free_slot() {
             .preferences
             .can_place_widget(HomeWidget::Weather, state.preferences.weather_position)
     );
+}
+
+fn winds(winds: &[f64]) -> Vec<Day> {
+    week()
+        .into_iter()
+        .zip(winds)
+        .map(|(day, wind)| Day {
+            wind: Some(*wind),
+            ..day
+        })
+        .collect()
+}
+
+#[test]
+fn daily_wind_is_read_when_present_and_optional_when_not() {
+    let days = weather::parse_days(&json!({
+        "daily": {
+            "time": ["2026-11-29", "2026-11-30", "2026-12-01"],
+            "weather_code": [3, 61, 2],
+            "temperature_2m_max": [8.1, 9.4, 7.0],
+            "wind_speed_10m_max": [31.5, null, -4.0]
+        }
+    }));
+    let winds: Vec<_> = days.iter().map(|day| day.wind).collect();
+    assert_eq!(winds, vec![Some(31.5), None, None]);
+    let cache: Cache = serde_json::from_value(json!({
+        "key": "53.8000,-1.5500",
+        "updated_at": 1000,
+        "reading": {"temperature": 7.2, "code": 3, "is_day": false},
+        "days": [{"day": EPOCH_DAY, "code": 3, "high": 8.0}]
+    }))
+    .unwrap();
+    assert_eq!(cache.days[0].wind, None);
+}
+
+#[test]
+fn the_windiest_day_and_up_to_two_close_ones_are_marked() {
+    // 40 tops; 36 and 35 are within 15%; 34 is too, but only three are marked.
+    let marked = weather::windy_days(&winds(&[12., 40., 36., 34., 35., 20., 10.]));
+    assert_eq!(marked, vec![false, true, true, false, true, false, false]);
+    // A lone windy day stands alone.
+    let marked = weather::windy_days(&winds(&[12., 45., 30., 25., 10., 8., 9.]));
+    assert_eq!(marked.iter().filter(|m| **m).count(), 1);
+    assert!(marked[1]);
+}
+
+#[test]
+fn a_calm_week_marks_nothing() {
+    let marked = weather::windy_days(&winds(&[12., 19.9, 15., 18., 10., 8., 9.]));
+    assert!(!marked.contains(&true));
+    assert!(!weather::windy_days(&week()).contains(&true));
+    assert!(weather::windy_days(&[]).is_empty());
+}
+
+#[test]
+fn windy_days_carry_a_small_wind_mark_in_the_capsule() {
+    let wind = |state: &State| {
+        scene(state)
+            .draw
+            .into_iter()
+            .filter(|draw| {
+                matches!(draw,
+                Draw::TintedImage(path, ..) if path.ends_with("ui-icons/wind.lvec"))
+            })
+            .count()
+    };
+    // Today (the first day) is not on show, so its gale does not count.
+    let state = forecast(winds(&[90., 12., 40., 36., 15., 10., 38.]));
+    assert_eq!(wind(&state), 3);
+    assert_eq!(wind(&forecast(winds(&[90., 12., 15., 10., 9., 8., 7.]))), 0);
+    assert_eq!(wind(&forecast(week())), 0);
 }

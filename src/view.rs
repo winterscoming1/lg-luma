@@ -2155,10 +2155,11 @@ pub(crate) fn shelf_artwork(app: &App) -> Option<&'static str> {
 }
 
 /// The Forecast weather style: today's temperature, then the next days' icon and high.
+/// Lumen: the last field of each day marks it as one of the week's windy days.
 struct ForecastCapsule {
     temperature: String,
     icon: &'static str,
-    days: Vec<(String, &'static str, String)>,
+    days: Vec<(String, &'static str, String, bool)>,
 }
 
 const FORECAST_HEIGHT: f32 = 72.;
@@ -2196,19 +2197,27 @@ fn forecast_capsule(
     let reading = weather.reading(place)?;
     let today = now.date().to_julian_day();
     let language = state.preferences.language;
+    let shown: Vec<weather::Day> = weather
+        .days(place)
+        .iter()
+        .filter(|day| day.day > today)
+        .take(6)
+        .copied()
+        .collect();
+    // Lumen: windy days are ranked among the days on show, not today.
+    let windy = weather::windy_days(&shown);
     Some(ForecastCapsule {
         temperature: degrees(reading.temperature, config.unit),
         icon: weather::condition(reading).icon,
-        days: weather
-            .days(place)
+        days: shown
             .iter()
-            .filter(|day| day.day > today)
-            .take(6)
-            .map(|day| {
+            .zip(windy)
+            .map(|(day, windy)| {
                 (
                     weekday_short(language, day.day),
                     weather::condition(day.reading()).icon,
                     degrees(day.high, config.unit),
+                    windy,
                 )
             })
             .collect(),
@@ -2287,7 +2296,7 @@ fn paint_forecast(
     } else {
         (y + 8., y + 48.)
     };
-    for (label, icon, high) in &capsule.days {
+    for (label, icon, high, windy) in &capsule.days {
         let (label, label_style) = assets.fit_line(label, text(14., 500, 0.), FORECAST_COLUMN, 11.);
         out.text(
             label,
@@ -2312,6 +2321,20 @@ fn paint_forecast(
             WHITE,
             true,
         );
+        if *windy {
+            // Lumen: a small wind mark at the column's right, beside the icon (or the high).
+            let mark_y = if icons == WeatherIconStyle::None {
+                high_y + 3.
+            } else {
+                y + 31.
+            };
+            out.icon(
+                assets,
+                "wind",
+                Rect::new(left + FORECAST_COLUMN - 13., mark_y - 1., 14., 14.),
+                c(0xffffff, 0.9),
+            );
+        }
         left += FORECAST_COLUMN + FORECAST_GAP;
     }
 }
@@ -3294,6 +3317,7 @@ fn weather_style_settings(out: &mut Scene, state: &State, assets: &Assets) {
         out.shape(preview, 28., c(0x192129, 1.));
         if style == crate::model::WeatherStyle::Forecast {
             // An offline sample, like the other previews: a wet start to the week, then sun.
+            // Lumen: the wet Tuesday is the windy one, so the wind mark shows here too.
             let capsule = ForecastCapsule {
                 temperature: degrees(14.2, config.unit),
                 icon: "partly-cloudy",
@@ -3321,6 +3345,7 @@ fn weather_style_settings(out: &mut Scene, state: &State, assets: &Assets) {
                             .to_owned(),
                         weather::condition(reading).icon,
                         degrees(high, config.unit),
+                        weekday == 1,
                     )
                 })
                 .collect(),

@@ -190,6 +190,39 @@ pub struct Day {
     pub code: u8,
     /// The day's high, in Celsius like every cached temperature.
     pub high: f64,
+    /// Lumen: the day's strongest sustained wind at 10 m, in km/h; None in older caches.
+    #[serde(default)]
+    pub wind: Option<f64>,
+}
+
+/// Lumen: no day is marked windy unless its wind reaches this, in km/h.
+pub const WINDY_FLOOR_KMH: f64 = 20.;
+/// Lumen: a day is marked if its wind is at least this share of the windiest day's.
+pub const WINDY_SHARE: f64 = 0.85;
+/// Lumen: at most this many days are marked.
+pub const WINDY_MAX_DAYS: usize = 3;
+
+/// Lumen: which of `days` are the windy ones, in the same order. The windiest day, plus up
+/// to two more close to it; none at all in a calm week. Ties keep the earlier day.
+pub fn windy_days(days: &[Day]) -> Vec<bool> {
+    let mut marked = vec![false; days.len()];
+    let Some(top) = days.iter().filter_map(|day| day.wind).reduce(f64::max) else {
+        return marked;
+    };
+    if top < WINDY_FLOOR_KMH {
+        return marked;
+    }
+    let mut ranked: Vec<(usize, f64)> = days
+        .iter()
+        .enumerate()
+        .filter_map(|(index, day)| Some((index, day.wind?)))
+        .filter(|(_, wind)| *wind >= WINDY_FLOOR_KMH && *wind >= top * WINDY_SHARE)
+        .collect();
+    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    for (index, _) in ranked.into_iter().take(WINDY_MAX_DAYS) {
+        marked[index] = true;
+    }
+    marked
 }
 
 impl Day {
@@ -213,12 +246,15 @@ pub fn parse_days(value: &Value) -> Vec<Day> {
     ) else {
         return Vec::new();
     };
+    // Lumen: wind is optional; a missing or unreadable figure leaves the day unmarked.
+    let winds = daily["wind_speed_10m_max"].as_array();
     dates
         .iter()
         .zip(codes)
         .zip(highs)
+        .enumerate()
         .take(16)
-        .filter_map(|((date, code), high)| {
+        .filter_map(|(index, ((date, code), high))| {
             let mut parts = date.as_str()?.splitn(3, '-');
             let year = parts.next()?.parse().ok()?;
             let month = time::Month::try_from(parts.next()?.parse::<u8>().ok()?).ok()?;
@@ -229,7 +265,16 @@ pub fn parse_days(value: &Value) -> Vec<Day> {
                 code.as_f64()
                     .filter(|n| n.fract() == 0. && (0.0..=99.0).contains(n))? as u8;
             let high = high.as_f64().filter(|t| (-100.0..=70.0).contains(t))?;
-            Some(Day { day, code, high })
+            let wind = winds
+                .and_then(|winds| winds.get(index))
+                .and_then(Value::as_f64)
+                .filter(|w| (0.0..=500.0).contains(w));
+            Some(Day {
+                day,
+                code,
+                high,
+                wind,
+            })
         })
         .collect()
 }

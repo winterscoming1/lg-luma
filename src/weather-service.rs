@@ -122,7 +122,11 @@ impl Client {
                 ("latitude", &latitude),
                 ("longitude", &longitude),
                 ("current", "temperature_2m,is_day,weather_code"),
-                ("daily", "weather_code,temperature_2m_max"),
+                (
+                    "daily",
+                    "weather_code,temperature_2m_max,wind_speed_10m_max",
+                ),
+                ("wind_speed_unit", "kmh"),
                 ("forecast_days", "7"),
                 ("temperature_unit", "celsius"),
                 ("timezone", "auto"),
