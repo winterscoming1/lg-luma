@@ -443,7 +443,7 @@ pub enum HomeWidget {
     ExtraWeather(u8),
     ExtraCrypto(u8),
     ExtraStocks(u8),
-    /// Lumen: the shared calendar, read from Home Assistant (see `crate::calendar`).
+    /// Lumen: the shared calendar, read from its public iCloud link (see `crate::calendar`).
     Calendar,
 }
 

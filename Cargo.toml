@@ -37,6 +37,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = { version = "0.3", features = ["local-offset", "formatting", "parsing"] }
 ureq = { version = "3.4", default-features = false, features = ["rustls"] }
+rrule = { version = "0.14.0", default-features = false }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+chrono = { version = "0.4", default-features = false }
 
 [profile.release]
 # Whole-program optimization reduces shipped code without using size-first

@@ -1719,8 +1719,8 @@ fn calendar_lines(state: &State, now: OffsetDateTime, height: f32) -> Option<Vec
     Some(lines)
 }
 
-/// Lumen: a glass card with the next events from Home Assistant. Draws nothing while loading
-/// or while Home Assistant cannot be reached, so Home stays as it was.
+/// Lumen: a glass card with the next events from the shared iCloud calendar. Draws nothing
+/// while loading or while iCloud cannot be reached, so Home stays as it was.
 fn calendar_widget(
     out: &mut Scene,
     state: &State,
